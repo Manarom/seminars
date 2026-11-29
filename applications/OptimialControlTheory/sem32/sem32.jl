@@ -27,6 +27,8 @@ begin
 	using ScaledPolynomials
 	using StaticArrays
 	using BenchmarkTools
+	using HypertextLiteral
+	using InverseHeatTransfer
 end
 
 # ╔═╡ de9f88b2-5506-49ed-9bae-93edeccb8da6
@@ -34,6 +36,85 @@ using Optimization , OptimizationOptimJL
 
 # ╔═╡ cdea6217-159d-47aa-9a8d-58d5df529b49
 BP = ScaledPolynomials.BernsteinSymPoly{3};
+
+# ╔═╡ 1e782f29-79dd-4386-81ae-bdd23f0e84c8
+md"""
+
+### Оптимальное управление
+
+Оптимальное управление — это задача поиска такого управляющего воздействия (``\vec{u}(t)`` ), которое переводит систему в нужное состояние (``\vec{x}(t)``) с учётом всех заданных ограничений и при этом минимизирует (или максимизирует) выбранный критерий эффективности.
+
+Классическое оптимальное управление подразумевает наличие  модели системы, которая свзязывает управляющее воздействие и ее состояние. Причем модель полагается детерминированной, то есть она точно и полно описывает динамику системы.
+
+"""
+
+# ╔═╡ bf0693d0-ca05-419c-9f70-e64f81283c53
+md"""
+
+Классическое оптимальное управление лежит в основе других направлений, которые позволяют учитывать ошибки либо самой модели, либо по мере управления формируют статистическую модель ошибки модели и внешних шумов.
+
+* **Стохастическое** оптимальное управление: учитывает случайные шумы в системе и погрешности измерений (например, связка линейно-квадратичного регулятора и фильтра Калмана — LQG-управление).
+
+* **Робастное** управление: гарантирует устойчивость и приемлемое качество работы системы даже при наихудших отклонениях параметров модели в заданных пределах.
+
+* **Адаптивное** управление: позволяет регулятору в реальном времени подстраивать свои параметры или уточнять саму модель объекта по мере накопления данных о его реальном поведении.
+
+* **Управление с прогнозирующей моделью (MPC)**: пересчитывает оптимальное управление на каждом шаге с учетом фактического текущего состояния системы, что позволяет компенсировать накопившиеся ошибки моделиро
+
+
+"""
+
+# ╔═╡ 98756ea0-34a3-4558-886b-1168fc3082c5
+
+
+@bind drawing @htl("""
+<div>
+    <canvas id="paint" width="600" height="400" style="border: 1px solid #ccc; cursor: crosshair; background: white;"></canvas>
+    <br>
+    <button id="clear">Очистить</button>
+    <script>
+        const div = currentScript.parentElement;
+        const canvas = div.querySelector("#paint");
+        const ctx = canvas.getContext("2d");
+        const clearBtn = div.querySelector("#clear");
+        
+        let isDrawing = false;
+        let strokes = [];
+        let currentStroke = [];
+
+        canvas.addEventListener("mousedown", (e) => {
+            isDrawing = true;
+            currentStroke = [[e.offsetX, e.offsetY]];
+            ctx.beginPath();
+            ctx.moveTo(e.offsetX, e.offsetY);
+        });
+
+        canvas.addEventListener("mousemove", (e) => {
+            if (!isDrawing) return;
+            currentStroke.push([e.offsetX, e.offsetY]);
+            ctx.lineTo(e.offsetX, e.offsetY);
+            ctx.stroke();
+        });
+
+        window.addEventListener("mouseup", () => {
+            if (!isDrawing) return;
+            isDrawing = false;
+            strokes.push(currentStroke);
+            div.value = strokes;
+            div.dispatchEvent(new CustomEvent("input"));
+        });
+
+        clearBtn.addEventListener("click", () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            strokes = [];
+            div.value = strokes;
+            div.dispatchEvent(new CustomEvent("input"));
+        });
+
+        div.value = [];
+    </script>
+</div>
+""")
 
 # ╔═╡ 5294b776-edd7-4ce9-b1af-0457a41a2467
 md"""
@@ -112,17 +193,6 @@ end
 	"""
 end
 
-# ╔═╡ c185e898-aa6a-4827-9d8b-749bf24cfdc5
-
-function f_V(u_params , v_params)  
-	u = ScaledPolynomials.ScaledPolynomial(BP , [u_params...] , 0.0 , 1.0)
-	v = ScaledPolynomials.ScaledPolynomial(BP , [v_params...] , 0.0 , 1.0)
-	t->SVector((u(t) , v(t))) 
-end
-
-# ╔═╡ cce943ae-0fd0-463e-9d02-9a7ecdffd260
-V = f_V(u_params , v_params)
-
 # ╔═╡ df1250b6-1c30-4f74-b89b-8edba586112e
 begin 
 	A = SMatrix{2,2}([0.0  1.0; 0.0  0.0])
@@ -131,16 +201,6 @@ begin
 		A,B,V = p
 		return A * x + B * V(t)
 	end
-end
-
-# ╔═╡ 15182ca5-25b6-4b5f-823f-3757e7af301c
-begin 
-	p = (A,B,V)
-	x0 = SVector{2}([0.0 , 0.0])
-	tspan = (0.0, 1.0)
-	prob = ODEProblem(f, x0, tspan ,p)
-	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
-	pl = plot(sol  , title = "Траектория состояния")
 end
 
 # ╔═╡ 36b406e3-c12c-405c-aae2-8248d3a731a3
@@ -195,58 +255,119 @@ md"""
 
 """
 
-# ╔═╡ 333a44c7-188f-44a6-940c-689113f1246d
-function get_u(p)
-	V_cur = f_V(p[1:3] , p[4:end])
+# ╔═╡ c185e898-aa6a-4827-9d8b-749bf24cfdc5
+
+function f_V(u_params::AbstractVector{T} , v_params::AbstractVector{T} , ::Val{N}= Val(N))  where {T , N}
+	poly_type = ScaledPolynomials.BernsteinSymPoly{N}
+	u = ScaledPolynomials.ScaledPolynomial(poly_type , [u_params...] , T(0.0) , T(1.0))
+	v = ScaledPolynomials.ScaledPolynomial(poly_type , [v_params...] , T(0.0) , T(1.0))
+	(t->SVector((u(t) , v(t)))  , u , v)
 end
 
-# ╔═╡ d1021da7-dcbe-4b18-9d06-f264c0ea866d
-function single_ode_solve(p )
-	V_cur = get_u(p)
-	#f(x, p, t)
-	p = (A,B,V_cur)
+# ╔═╡ cce943ae-0fd0-463e-9d02-9a7ecdffd260
+V,u_test , v_test = f_V(SVector(u_params) , SVector(v_params) , Val(3))
+
+# ╔═╡ 15182ca5-25b6-4b5f-823f-3757e7af301c
+begin 
+	p = (A,B,V)
 	x0 = SVector{2}([0.0 , 0.0])
 	tspan = (0.0, 1.0)
 	prob = ODEProblem(f, x0, tspan ,p)
 	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
-	return sol
+	pl = plot(sol  , title = "Траектория состояния")
+end
+
+# ╔═╡ 680c0136-53c3-4290-8b31-302636bd2ec9
+begin 
+	t_test = range(tspan... , 100)
+	p_u_test = plot(;xlabel = "t" )
+	plot!(p_u_test , t_test , u_test.(t_test) , label = "Ускорение")
+	plot!(p_u_test , t_test , v_test.(t_test), label = "Торможение")
+	title!("Управляющее воздействие")
+end
+
+# ╔═╡ 3b966111-7f12-44d4-90de-763d111faac2
+md"""
+	Конечная координата $(@bind(x_end1 ,Slider(1:1e-2:100 , default = 1.0 , show_value = true)))
+
+	
+	Конечная скорость $(@bind(x_end2 ,Slider(0.0:1e-2:100, default = 0.0 , show_value = true)))
+
+	"""
+
+# ╔═╡ 82d42bf8-5361-47ee-98c5-00308f48d137
+md" Степень полинома для экстраполяции $(@bind N Select(3:10))"
+
+# ╔═╡ 333a44c7-188f-44a6-940c-689113f1246d
+function get_u(p)
+	(V_cur , u , v) = f_V(p[1:N] , p[(N + 1):end])
+	return (V_cur , u , v)
+end
+
+# ╔═╡ d1021da7-dcbe-4b18-9d06-f264c0ea866d
+function single_ode_solve(p )
+	(V_cur , u_poly , v_poly) = get_u(p)
+	#f(x, p, t)
+	par = (A,B,V_cur)
+	x0 = SVector{2}([0.0 , 0.0])
+	tspan = (0.0, 1.0)
+	prob = ODEProblem(f, x0, tspan ,par)
+	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
+	return (sol, u_poly , v_poly)
 end
 
 # ╔═╡ f829c1eb-466a-4e85-b49b-6c9ecc6af5b1
 function single_try(p , x_end)
-	sol = single_ode_solve(p)
-	return sum((x_end  .- sol(1.0)).^2)
+	(sol , _) = single_ode_solve(p)
+	return sum((x_end  .- sol[end]).^2)
 end
 
-# ╔═╡ 6f5ec9e6-455e-4f31-a682-6c154d4c8936
-probl = OptimizationProblem(single_try, [1.0 , 0.0 , 0.0 , 0.0 , 0.0 , 0.0] , [0.3 , 0.0])
+# ╔═╡ b516845e-b438-4279-9d7a-7e6ec5a25ee2
+x_end = [ x_end1 , x_end2]
 
-# ╔═╡ 8a76a6c0-dc1a-44a5-931e-cc5b845b37e4
-xres = solve(probl , NelderMead())
+# ╔═╡ 96f42e65-2d04-4006-896a-cf85d49a1196
+begin 
+	fun  = OptimizationFunction(single_try , AutoForwardDiff())
+	starting_p = ones(2 * N)
+	starting_p[1] = 0
+	lower_b =  zeros(2 * N)
+	upper_b  = 1000 * ones(2 * N)
+	upper_b[1] = 0.1
 
-# ╔═╡ c893ebc9-224c-4e47-aa60-66faa2fc69ff
-sol_res = single_ode_solve(xres )
+
+	
+	probl = OptimizationProblem(fun, starting_p, x_end , lb = lower_b  , ub = upper_b)
+	xres = solve(probl , LBFGS())
+	dicr_value = single_try(xres , x_end)
+	sol_res = single_ode_solve(xres )
+	(_ , u_res , v_res) = get_u(xres)
+	x_end_opt = sol_res[1][end]
+end
+	
+
+# ╔═╡ 08015dd9-4e43-44c9-a3d9-c960a8985bd9
+md"""
+Результат оптимизации:
+
+Координата: $(x_end_opt[1]) \
+
+Скорость: $(x_end_opt[2])
+"""
 
 # ╔═╡ b08c7d2c-0a67-4834-bc56-50d5a3ada088
-plot(sol_res)
-
-# ╔═╡ a3358d9f-163d-4b53-b476-d23f1613210d
-u_res = get_u(xres)
-
-# ╔═╡ 6ddb1002-8ee4-4d56-82d1-81b8034e761f
-t_plot= range(0,1,100)
+begin 
+	plot(sol_res[1])
+	title!("Координата/скорость")
+end
 
 # ╔═╡ 5ef28230-3763-4866-90c0-8713b1a362f3
 begin 
-	Umat = zeros((length(t_plot) , 2))
-	for i in 1:length(t_plot)
-
-		Umat[i , :] .= u_res(t_plot[i])
-	end
+	t_plot= range(0,1,100)
+	p_U = plot()
+	plot!(p_U , u_res.(t_plot) , label = "Ускорение")
+	plot!(p_U , v_res.(t_plot) , label = "Торможение")
+	title!(p_U , "Управляющий сигнал")
 end
-
-# ╔═╡ cd5ad69a-4326-4c7f-914b-216da69647c2
-plot(t_plot ,Umat )
 
 # ╔═╡ 4db45248-93f8-46fa-82f4-52a8ade62a49
 begin 
@@ -272,31 +393,105 @@ ub = ones(6)
 
 end
 
+# ╔═╡ ec016807-1614-4422-88a2-affc05f193b5
+md"""
+
+Теперь рассмотрми более приближенную к нашим задачу.
+
+#### Ведение режима нагрева поверхности образца
+
+В качестве основного механизма нагрева у нас используется метод лампового нагрева.  Стандартный способ проведения испытаний на кинетический нагрев  сейчас достаточно простой, нам дан режим ``T_{regime}(t)`` , и у нас есть устройство управления лампами, лампы управляются напряжением ``u(t)`` мы предполагаем , что термопара, заделанная в образец со стороны нагрева показывает нам истинную температуру поверхности. 
+
+Дальше мы берем **П**ропорциональный - **И**нтегрально - **Д**ифференциальный - регулятор  и ведем режим нагрева. 
+
+
+"""
+
+# ╔═╡ 333953cb-5bef-4d4d-b930-bca92df9d294
+md"""
+
+### Линейная модель объекта для дискретного ПИД-регулятора
+
+Чтобы показать, что ПИД-регулятор опирается на линейную модель объекта, опишем систему в пространстве состояний с шагом дискретизации $$Δt_s$$.
+
+#### 1. Состояние системы и заданный режим
+* **Физическое состояние системы:** текущая температура, измеряемая термопарой, $$T[k]$$ (и скорость её изменения $$\frac{T[k] - T[k-1]}{Δt_s}$$).
+* **Заданный режим нагрева (целевая траектория):** функция времени $$T_{\text{set}}[k]$$, которая входит в **критерий качества** управления — мы хотим минимизировать отклонение $$e[k] = T_{\text{set}}[k] - T[k]$$.
+
+Для формирования интегральной составляющей в вектор состояния $$\mathbf{x}[k]$$ дополнительно включают накопленную ошибку $$I[k] = \sum_{j=0}^{k} \big(T_{\text{set}}[j] - T[j]\big) T_s$$:
+
+$$\mathbf{x}[k] = \begin{pmatrix} T[k] \\ \frac{T[k] - T[k-1]}{T_s} \\ I[k] \end{pmatrix}$$
+
+#### 2. Линейное уравнение динамики
+Динамика температуры объекта под действием управляющего сигнала $$u[k]$$ (мощности нагревателя) и известной уставки $$T_{\text{set}}[k]$$ описывается **линейным разностным уравнением**:
+
+$$\mathbf{x}[k+1] = A_d \mathbf{x}[k] + B_d u[k] + E_d T_{\text{set}}[k]$$
+
+где матрицы $$A_d, B_d, E_d$$ состоят из постоянных коэффициентов (определяются теплоемкостью, теплоотдачей и шагом $$T_s$$).
+
+#### 3. Закон управления (ПИД-регулятор)
+В рамках линейно-квадратичной задачи (слежение за траекторией $$T_{\text{set}}[k]$$) закон управления формируется как линейная комбинация текущего состояния температуры и целевой траектории. При переходе к стандартным постоянным времени интегрирования $$T_i$$ и дифференцирования $$T_d$$ он принимает вид классического дискретного ПИД-регулятора:
+
+``u[k] = K_p \left( \big(T_{\text{set}}[k] - T[k]\big) + \frac{T_s}{T_i} \sum_{j=0}^{k} \big(T_{\text{set}}[j] - T[j]\big) +\frac{T_d}{T_s} \Big(\big(T_{\text{set}}[k] - T[k]\big) - \big(T_{\text{set}}[k-1] - T[k-1]\big)\Big) \right)``
+
+**Вывод:** сама архитектура ПИД-регулятора предполагает, что связь между мощностью нагревателя $$u[k]$$ и температурой $$T[k]$$ строго линейна (матрицы $$A_d$$ и $$B_d$$ постоянны на всем диапазоне температур).
+
+В теории оптимального управления ПИД-регулятор — это частный случай линейно-квадратичного регулятора (LQR) для простейшей линейной модели объекта без учета ограничений и шумов измерений.
+"""
+
+
+# ╔═╡ 820c619f-ed04-400f-b6f1-9bbc84dccf80
+md"""
+
+В действительности, конечно, ПИД регулятор не управляет непосредственно напряжением на лампах, это некоторый сигнал линейно пропроциональный напряжению (например, какой-то нормированный сигнал 4 - 20 мА или это цифровой сигнал для источников тока). Также, в действительности, конечно, силовые блоки не реагируют на управляющий сигнал мгновенно. 
+
+При этом предполагается, что термопара действительно измеряет правильно температуру поверхности. Однако многочисленные эксперименты показывают, что термопара, которая находится непосредственно под излучением ламп показывает температуру не даекватно, проблем может быть несоклько 
+
+"""
+
+
+# ╔═╡ cfd7434e-1fd4-4b12-ba0d-e0f9a9009119
+md"""
+
+При этом обычно в образце есть возможность заделать термопару сверху и снизу.
+"""
+
+# ╔═╡ 0a4cce62-b582-477a-b60b-b8e2d0b11232
+drawing
+
 # ╔═╡ Cell order:
-# ╠═c239e2e0-e6a2-11f1-a170-cda53aa43fff
+# ╟─c239e2e0-e6a2-11f1-a170-cda53aa43fff
 # ╟─cdea6217-159d-47aa-9a8d-58d5df529b49
+# ╟─1e782f29-79dd-4386-81ae-bdd23f0e84c8
+# ╟─bf0693d0-ca05-419c-9f70-e64f81283c53
+# ╟─98756ea0-34a3-4558-886b-1168fc3082c5
 # ╟─5294b776-edd7-4ce9-b1af-0457a41a2467
 # ╟─82528482-867d-488a-9d58-2dd9c5911f5c
 # ╟─e40581bf-5a53-412a-a381-d8e5241def9a
 # ╟─c23faf42-97cf-4ac9-b741-aae1527cfb6e
 # ╟─2dd7f9c2-5f7e-4b9e-9a3d-b76c545f1e40
-# ╠═15182ca5-25b6-4b5f-823f-3757e7af301c
 # ╟─c43b5852-3f6a-49a9-92a1-e56f255098da
-# ╠═c185e898-aa6a-4827-9d8b-749bf24cfdc5
+# ╠═680c0136-53c3-4290-8b31-302636bd2ec9
+# ╟─15182ca5-25b6-4b5f-823f-3757e7af301c
 # ╠═cce943ae-0fd0-463e-9d02-9a7ecdffd260
-# ╠═df1250b6-1c30-4f74-b89b-8edba586112e
+# ╟─df1250b6-1c30-4f74-b89b-8edba586112e
 # ╟─36b406e3-c12c-405c-aae2-8248d3a731a3
 # ╟─39934f85-7e47-460e-a1ae-270f3eedb265
 # ╠═de9f88b2-5506-49ed-9bae-93edeccb8da6
+# ╠═c185e898-aa6a-4827-9d8b-749bf24cfdc5
 # ╠═f829c1eb-466a-4e85-b49b-6c9ecc6af5b1
 # ╠═333a44c7-188f-44a6-940c-689113f1246d
 # ╠═d1021da7-dcbe-4b18-9d06-f264c0ea866d
-# ╠═6f5ec9e6-455e-4f31-a682-6c154d4c8936
-# ╠═8a76a6c0-dc1a-44a5-931e-cc5b845b37e4
-# ╠═c893ebc9-224c-4e47-aa60-66faa2fc69ff
-# ╠═b08c7d2c-0a67-4834-bc56-50d5a3ada088
-# ╠═a3358d9f-163d-4b53-b476-d23f1613210d
-# ╠═6ddb1002-8ee4-4d56-82d1-81b8034e761f
-# ╠═5ef28230-3763-4866-90c0-8713b1a362f3
-# ╠═cd5ad69a-4326-4c7f-914b-216da69647c2
+# ╟─3b966111-7f12-44d4-90de-763d111faac2
+# ╠═82d42bf8-5361-47ee-98c5-00308f48d137
+# ╟─b516845e-b438-4279-9d7a-7e6ec5a25ee2
+# ╟─08015dd9-4e43-44c9-a3d9-c960a8985bd9
+# ╟─b08c7d2c-0a67-4834-bc56-50d5a3ada088
+# ╟─5ef28230-3763-4866-90c0-8713b1a362f3
+# ╠═96f42e65-2d04-4006-896a-cf85d49a1196
 # ╠═4db45248-93f8-46fa-82f4-52a8ade62a49
+# ╟─ec016807-1614-4422-88a2-affc05f193b5
+# ╠═333953cb-5bef-4d4d-b930-bca92df9d294
+# ╠═820c619f-ed04-400f-b6f1-9bbc84dccf80
+# ╠═cfd7434e-1fd4-4b12-ba0d-e0f9a9009119
+# ╠═0a4cce62-b582-477a-b60b-b8e2d0b11232

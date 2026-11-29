@@ -1,5 +1,8 @@
 [deps]
 BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+HypertextLiteral = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
+InverseHeatTransfer = "2c8319c5-a44e-4544-92ed-020a4e1f37f0"
+LowLevelParticleFilters = "d9d29d28-c116-5dba-9239-57a5fe23875b"
 OptimalControl = "5f98b655-cc9a-415a-b60e-744165666948"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
 OptimizationOptimJL = "36348300-93cb-4f02-beb5-3c3902f8871e"
@@ -11,3 +14,4 @@ StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
 [sources]
 ScaledPolynomials = {url = "https://github.com/Manarom/ScaledPolynomials.jl.git"}
+InverseHeatTransfer = {url = "https://github.com/Manarom/InverseHeatTransfer.jl.git"}
