@@ -62,13 +62,16 @@ md"""
 
 Освоить базовый аппарат оптимального управления (ОУ) и оценки состояния. 
 
-Понять как подружить **железо** и **математические модели**, чтобы использовать последние для управления реальными физическими установками в реальном времени.
+Понять как подружить **железо** и **математические модели**, чтобы использовать последние для управления реальными физическими установками в реальном времени оптимально.
 
+
+"""
+
+# ╔═╡ 46dc1030-4b35-4e21-b229-88d5e6d6e6a4
+md"""
 ### Мотивация практическая
 
 Построить динамические модели (либо на основе одномерных уравнений в частных производных, либо при помощи моделей с сосредоточенными парамерами) тепловых процессов в установках лампового и индукционного нагрева и перейти на них от классического безмодельного ПИД-регулирования к модельному управлению в реальном времени.
-
-
 
 """
 
@@ -141,7 +144,7 @@ md"""
 
 Нагрев ведётся по схеме с двумя термопарами в образце — сверху и снизу. Верхняя термопара используется как основной канал обратной связи для ПИД-регулятора, а нижняя служит лишь для контроля адекватности эксперимента постфактум. Однако практика показывает, что верхняя термопара часто вносит искажения из-за тепловой инерции заделки, прямой засветки от ламп,  деградации свойств термоцемента и других скрытых факторов. 
 
-**Как может помочь ОУ**: планирую включить наш быстрый решатель одномерной задачи теплопроводности в качестве физической модели состояния образца. Современные подходы ОУ (такие как фильтры Калмана и управление с прогнозирующей моделью) позволяют не только включать погрешность в мат. модель, но и вводить различные статистические вес для различных компонент вектора состояния модели, что позволит (i hope)  в процессе управления динамически переходить от менее надежной термопары сверху к более надежной термопаре снизу в процессе управления.
+**Как может помочь ОУ**: планирую включить наш быстрый решатель одномерной задачи теплопроводности в качестве физической модели состояния образца. Современные подходы ОУ (такие как фильтры Калмана и управление с прогнозирующей моделью) позволяют не только включать погрешность в мат. модель, но и вводить различные статистические вес для различных компонент вектора состояния модели, что позволит (i hope)  динамически переходить от менее надежной термопары сверху к более надежной термопаре снизу в процессе управления.
 
 """
 
@@ -388,7 +391,7 @@ md"""
 
 Чтобы сформулировать уравнение в частных производных в виде ОДУ, применяется так называемый метод линий, в чем идея, производные по координатам для дискретизуются при помощи конечно-разностной схемы, либо при помощи спектрального разложения и мы получаем систему ОДУ, которая может быть решена стандартными методами для ОДУ (метод Рунге-Кутты)
 
-Проеируя операторы дифференцирования для исходного уравнения теплопроводности, получим систему из N уравнений:
+Проецируя операторы дифференцирования для исходного уравнения теплопроводности, получим систему из N уравнений:
 
 ``\frac{dT_n(t)}{dt} = \frac{1}{\Delta x^2} (T_{n+1}(t)  - 2T_{n}(t) +T_{n-1}(t)) + \frac{α_n\phi_n}{\Delta x^2}⋅(T_{n-1} - T_{n+1})^2``
 
@@ -480,16 +483,37 @@ md"""
 
 Напомню, что тепловой поток у нас это та величина, в которую входит управляющее воздействие:
 
-``\tilde{q} = -ϵ(T)σ(T^4 - T_{ref}^4) + h(T)(T - T_{sur}) + Ku^2``
+``\tilde{q} = -ϵ(T)σ(T^4 - T_{ref}^4) - h(T)(T - T_{sur}) + Ku^2``
 
 И тут возникает проблема, уравнение состояния у нас формулируется в виде:
 
 ``\vec{x}_{k + 1}= \vec{a}_{d}(\vec{x}_k , \vec{u}_k , k)``
 
-То есть, управляющее воздействие должно быть в тотже момент времени, что и вектор состояния ``\vec{u}_k``, а у нас в граничном условии , помимо ``q^k`` присутствует и ``q^{k+1}``, когда мы просто решаем диффур, граничные условия нам известны, они входят в постановку задачи, поэтому мы просто берем тепловой поток для следущего момента времени и все. Но в ОУ так сделать нельзя, так как управляющее воздействие является причиной, мы его не знаем наперед во времени. Вторая проблема это то, что температура в следующий момент времени в выражении для 
+То есть, и управляющее воздействие,  и вектор состояния ``\vec{u}_k`` должны стоять справа и быть в **текущий** момент времени ``k``, ведь мы хотим предсказать будущее (``k+1``) - й момент времени,  а у нас в граничном условии , помимо ``q^k`` присутствует и ``q^{k+1}``. 
 
+Когда мы просто решаем диффур, граничные условия нам известны, они входят в постановку задачи, поэтому мы просто берем тепловой поток для следущего момента времени и все. Но в ОУ так сделать нельзя, так как управляющее воздействие является причиной, мы его не знаем наперед во времени.
 
+Вторая проблема это то, что зависимость теплового потока в следующий момент времени от ``T_{k+1}`` нелинейна , поэтому, мы не можем привести уравнение к виду, когда слева у нас стоит вектор состояния в следующий момент, а справа - в текущий
 
+``q^{k+1} = -ϵ(T_{k+1})σ(T_{k+1}^4 - T_{ref}^4) + h(T_{k+1})(T_{k+1} - T_{sur}) + Ku^2``
+
+Первая проблема решается игнорированием, предполагается, что на протяжении всего интервала прогнозирования управляющее напряжение остается постоянным, то есть:
+
+``q^{k+1}(T^{k+1} , u_k)``
+
+Вторая проблема в текущей постановке состоит в нелинейной зависимости ``q^{k+1}`` от ``T_{k+1}``, что мешает перенести все связанное с будущим вправо.
+
+Эта проблема решается линеаризацией:
+
+``F(x_{k+1}) =F(x_{k}) + \frac{dF}{dT}(x_k)*(x_{k+1} - x_k)``
+
+Радиационный член соотвественно будет:
+
+``ϵ(T_{k+1})σ(T_{k+1}^4 - T_{ref}^4) =σ [ \frac{dϵ(T_{k})}{dT}⋅(T_{k}^4 - T_{ref}^4) +  ϵ(T_{k})⋅4T_{k}^3]⋅(T_{k+1} - T_{ref})``
+
+Соответственно, теперь можно перенести `T_{k+1}` в левую часть конечно разностного уравнения, это добавит некоторую добавку к первому элементу матрицы ``С``
+
+``C_1^k = [\matrix{1 + F_{1}^k + \frac{dϵ(T_{k})}{dT}⋅(T_{k}^4 - T_{ref}^4) +  ϵ(T_{k})⋅4T_{k}^3], & - F_{1}^k, & 0, & \cdots & 0 }]``
 """
 
 # ╔═╡ 25711b6a-52c0-4ba3-8493-5ed70602a2f8
@@ -539,6 +563,231 @@ md"""
 
 Найти такое допустимое управляющее воздействие, которое дает допустимую траекторий состояния, которая минимизирует (максимизирует) целевую функцию.  
 
+В этот общей вид функций попадает и, например, задача ведения нагрева по температуре:
+
+*``J =  \int_{t_0}^{t_f}[(\vec{x} - \vec{x}_{задание})⋅Q ⋅(\vec{x} - \vec{x}_{задание}) + \vec{u}⋅W⋅\vec{u}] dt``*
+
+Такой регулятор называется линейно-квадратичным (LQR)
+
+"""
+
+# ╔═╡ f7787125-c7d6-4665-a5ff-58eb69f5aa26
+md"""
+
+### Общая картина оптимального уравления и оценки состояния для задачи нагрева лампами
+
+Хорошо, у нас есть моделька и мы можем при помощи решения граничной обратной задачи предсказать какой нам нужен тепловой поток в следущий момент времени, чтобы соблюдался режим нагрева, но есть пару вопросов:
+
+* Где здесь работает обратная связь и зачем она нужна, если диффур (уравнение состояния) это полностью детерминированная задача? 
+
+Ведь если управление свелось просто к решению граничной обратной задачи, можно  посчитать оптимальные граничные условия на весь наш режим при помощи стандартных подходов обратных задача и просто провести режим по управляющему сигналу.
+Но тут возникает проблема, мы видим что наблюдаемые (термопары сверху и снизу) не соотвествуют режиму нагрева, причина, конечно в не полном соотвествии модели реальному процессу, также сюда попадают различные динамические процессы, деградация термоцемента и системы нагрева, неточность определения теплофизических свойст. Но как это исправить ? 
+
+"""
+
+# ╔═╡ b7b7430e-9669-465d-b94a-faffd08ad564
+html"""
+<svg viewBox="0 0 860 630" width="100%" style="max-width: 860px; background: #ffffff; border: 1px solid #d0d7de; border-radius: 10px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-dash" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <!-- Контур 1: Железо -->
+  <rect x="30" y="20" width="800" height="145" rx="10" fill="#fff5f5" stroke="#e03131" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="48" y="44" font-size="14" font-weight="700" fill="#c92a2a">1. Железо (Установка лампового нагрева задача II)</text>
+
+  <rect x="55" y="60" width="320" height="86" rx="8" fill="#ffe3e3" stroke="#e03131" stroke-width="2"/>
+  <text x="215" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Нагреваемый образец + лампы</text>
+  <text x="215" y="110" text-anchor="middle" font-size="12.5" fill="#334155">Истинное поле T(x, t) в слое</text>
+  <text x="215" y="130" text-anchor="middle" font-size="12" fill="#475569">Неизвестные потери, изменение свойств λ(T)</text>
+
+  <rect x="485" y="60" width="320" height="86" rx="8" fill="#ffe3e3" stroke="#e03131" stroke-width="2"/>
+  <text x="645" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Термопары (верх и низ)</text>
+  <text x="645" y="110" text-anchor="middle" font-size="12.5" fill="#334155">Измерения yₖ = [T_верх, T_низ]ᵀ</text>
+  <text x="645" y="130" text-anchor="middle" font-size="12" fill="#475569">Верхняя ТП врёт (засветка, инерция)</text>
+
+  <line x1="375" y1="103" x2="480" y2="103" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="430" y="94" text-anchor="middle" font-size="11.5" fill="#334155">Тепловой отклик</text>
+
+  <!-- Контур 2: Проблема отсутствия наблюдателя (без фильтра Калмана) -->
+  <rect x="30" y="195" width="800" height="185" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="48" y="219" font-size="14" font-weight="700" fill="#b45309">2. Проблема ОУ без наблюдателя </text>
+
+  <rect x="55" y="234" width="750" height="130" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="430" y="258" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">Нет обратной связи по полному состоянию xₖ (профилю температур по толщине)</text>
+  <text x="430" y="281" text-anchor="middle" font-size="12.5" fill="#1e293b">• Модель «вслепую» интегрирует сама себя: накопившаяся ошибка модели не сбрасывается</text>
+  <text x="430" y="302" text-anchor="middle" font-size="12.5" fill="#1e293b">• Максимум возможного — «костыль» (ПИД-добавка Δu_ПИД по невязке eₖ = yₖ − T_мод на границе),</text>
+  <text x="430" y="321" text-anchor="middle" font-size="12.5" fill="#1e293b">  но ПИД не обновляет профиль T(x, t) внутри слоя и не умеет фильтровать враньё верхней ТП</text>
+  <text x="430" y="346" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b45309">→ Итог: расхождение модели с реальностью, полный провал</text>
+
+  <!-- Контур 3: Оптимальное управление (MPC без EKF) -->
+  <rect x="30" y="410" width="800" height="195" rx="10" fill="#f3faf5" stroke="#2f9e44" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="48" y="434" font-size="14" font-weight="700" fill="#2b8a3e">3. Оптимальное управление (Программное ОУ / MPC в разомкнутом по состоянию контуре)</text>
+
+  <rect x="465" y="450" width="340" height="134" rx="8" fill="#d3f9d8" stroke="#2f9e44" stroke-width="2"/>
+  <text x="635" y="476" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Оптимизация на горизонте H</text>
+  <text x="635" y="499" text-anchor="middle" font-size="12.5" fill="#334155">Минимизация J с весами Q_mpc, r_mpc</text>
+  <text x="635" y="520" text-anchor="middle" font-size="12.5" fill="#334155">Стартует из неточного модельного T_мод,k</text>
+  <text x="635" y="544" text-anchor="middle" font-size="12" font-weight="600" fill="#2b8a3e">→ Оптимальная последовательность</text>
+  <text x="635" y="564" text-anchor="middle" font-size="12" font-weight="600" fill="#2b8a3e">напряжений u*ₖ, u*_{k+1}, ..., u*_{k+H-1}</text>
+
+  <rect x="55" y="450" width="340" height="134" rx="8" fill="#d3f9d8" stroke="#2f9e44" stroke-width="2"/>
+  <text x="225" y="476" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Фиксатор нулевого порядка (ZOH)</text>
+  <text x="225" y="499" text-anchor="middle" font-size="12.5" fill="#334155">Берём первый шаг u*ₖ (+ ПИД-поправка Δu)</text>
+  <text x="225" y="520" text-anchor="middle" font-size="12.5" fill="#334155">Держим постоянным на такте [tₖ, t_{k+1})</text>
+  <text x="225" y="546" text-anchor="middle" font-size="12" font-weight="600" fill="#2b8a3e">→ Напряжение на лампы</text>
+  <text x="225" y="566" text-anchor="middle" font-size="12" font-weight="600" fill="#2b8a3e">и в «слепую» модель на след. такт</text>
+
+  <line x1="465" y1="517" x2="400" y2="517" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="430" y="508" text-anchor="middle" font-size="11.5" fill="#334155">u*ₖ ... u*_{k+H-1}</text>
+
+  <!-- Внешние связи -->
+  <!-- Термопары -> Блок проблемы (пунктир) -->
+  <line x1="645" y1="146" x2="645" y2="230" stroke="#d97706" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-warn)"/>
+  <rect x="653" y="168" width="170" height="22" rx="4" fill="#ffffff" opacity="0.95"/>
+  <text x="657" y="183" font-size="11.5" font-weight="600" fill="#b45309">Только невязка на границе</text>
+
+  <!-- Блок проблемы -> ZOH (ПИД-костыль) -->
+  <line x1="225" y1="364" x2="225" y2="445" stroke="#d97706" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-warn)"/>
+  <rect x="233" y="384" width="185" height="22" rx="4" fill="#ffffff" opacity="0.95"/>
+  <text x="237" y="399" font-size="11.5" font-weight="600" fill="#b45309">ПИД-коррекция Δu_ПИД (костыль)</text>
+
+  <!-- Блок проблемы -> MPC (ошибка модели) -->
+  <line x1="645" y1="364" x2="645" y2="445" stroke="#d97706" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-warn)"/>
+  <rect x="653" y="384" width="175" height="22" rx="4" fill="#ffffff" opacity="0.95"/>
+  <text x="657" y="399" font-size="11.5" font-weight="600" fill="#b45309">Нескорректированный T_мод,k</text>
+
+  <!-- ZOH -> Образец (слева вверх) -->
+  <path d="M 55 517 L 16 517 L 16 103 L 50 103" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <rect x="22" y="280" width="24" height="135" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="38" y="348" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b" transform="rotate(-90 38 348)">Напряжение u*ₖ (+ Δu)</text>
+</svg>
+"""
+
+# ╔═╡ b98f1c5b-8642-4f74-97f8-12ccf10e056e
+md""" 
+ **Эти проблемы решаются при помощи наблюдателя состояния или Баесовского фильтра (фильтра Стратоновича) , на практике исопльзуется частный случай - фильтр Калмана , основанный на идее линейного распространения Гауссовой ошибки**
+"""
+
+# ╔═╡ da26f527-841e-4a54-83d8-d85f71eb2e87
+html"""
+<svg viewBox="0 0 860 640" width="100%" style="max-width: 860px; background: #ffffff; border: 1px solid #d0d7de; border-radius: 10px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-dash" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <!-- Контур 1: Железо -->
+  <rect x="30" y="20" width="800" height="145" rx="10" fill="#fff5f5" stroke="#e03131" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="48" y="44" font-size="14" font-weight="700" fill="#c92a2a">1. Железо (Установка лампового нагрева, задача II)</text>
+
+  <rect x="55" y="60" width="320" height="86" rx="8" fill="#ffe3e3" stroke="#e03131" stroke-width="2"/>
+  <text x="215" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Нагреваемый образец + лампы</text>
+  <text x="215" y="110" text-anchor="middle" font-size="12.5" fill="#334155">Истинное поле T(x, t) в слое</text>
+  <text x="215" y="130" text-anchor="middle" font-size="12" fill="#475569">Нагрев через верхнюю границу</text>
+
+  <rect x="485" y="60" width="320" height="86" rx="8" fill="#ffe3e3" stroke="#e03131" stroke-width="2"/>
+  <text x="645" y="88" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Термопары (верх и низ)</text>
+  <text x="645" y="110" text-anchor="middle" font-size="12.5" fill="#334155">Измерения yₖ = [T_верх, T_низ]ᵀ</text>
+  <text x="645" y="130" text-anchor="middle" font-size="12" fill="#475569">Верхняя ТП с шумом и дрейфом bₖ (для учета возможной деградации цемента)</text>
+
+  <!-- Стрелка внутри железа -->
+  <line x1="375" y1="103" x2="480" y2="103" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="430" y="94" text-anchor="middle" font-size="11.5" fill="#334155">Тепловой отклик</text>
+
+  <!-- Контур 2: Наблюдатель EKF -->
+  <rect x="30" y="195" width="800" height="195" rx="10" fill="#f0f7ff" stroke="#1971c2" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="48" y="219" font-size="14" font-weight="700" fill="#1864ab">2. Наблюдатель состояния (Расширенный фильтр Калмана — EKF)</text>
+
+  <rect x="55" y="236" width="340" height="134" rx="8" fill="#d0ebff" stroke="#1971c2" stroke-width="2"/>
+  <text x="225" y="262" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Шаг 1. Прогноз (Прямая 1D-задача)</text>
+  <text x="225" y="285" text-anchor="middle" font-size="12.5" fill="#334155">Решатель Кранка — Николсона a_d(x̂, u)</text>
+  <text x="225" y="306" text-anchor="middle" font-size="12.5" fill="#334155">+ расчёт якобиана Fₖ = ∂a_d / ∂x</text>
+  <text x="225" y="330" text-anchor="middle" font-size="12" font-weight="600" fill="#1864ab">→ Априорный профиль T̂_{k|k-1}</text>
+  <text x="225" y="350" text-anchor="middle" font-size="12" font-weight="600" fill="#1864ab">и ковариация ошибки P_{k|k-1}</text>
+
+  <rect x="465" y="236" width="340" height="134" rx="8" fill="#d0ebff" stroke="#1971c2" stroke-width="2"/>
+  <text x="635" y="262" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Шаг 2. Коррекция (Слияние данных)</text>
+  <text x="635" y="285" text-anchor="middle" font-size="12.5" fill="#334155">Невязка eₖ = yₖ − C·x̂_{k|k-1}</text>
+  <text x="635" y="306" text-anchor="middle" font-size="12.5" fill="#334155">Взвешивание по Rₖ⁻¹ (доверие ТП) и P⁻¹</text>
+  <text x="635" y="330" text-anchor="middle" font-size="12" font-weight="600" fill="#1864ab">→ Скорректированный профиль T̂_{k|k}</text>
+  <text x="635" y="350" text-anchor="middle" font-size="12" font-weight="600" fill="#1864ab">и оценка смещения верхней ТП b̂ₖ</text>
+
+  <!-- Стрелка внутри EKF -->
+  <line x1="395" y1="303" x2="460" y2="303" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="430" y="294" text-anchor="middle" font-size="11.5" fill="#334155">Прогноз</text>
+
+  <!-- Контур 3: MPC -->
+  <rect x="30" y="420" width="800" height="195" rx="10" fill="#f3faf5" stroke="#2f9e44" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="48" y="444" font-size="14" font-weight="700" fill="#2b8a3e">3. Оптимальное управление (MPC — Обратная граничная задача)</text>
+
+  <rect x="465" y="460" width="340" height="134" rx="8" fill="#d3f9d8" stroke="#2f9e44" stroke-width="2"/>
+  <text x="635" y="486" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Шаг 3. Оптимизация на горизонте H</text>
+  <text x="635" y="509" text-anchor="middle" font-size="12.5" fill="#334155">Минимизация J с весами Q_mpc, r_mpc</text>
+  <text x="635" y="530" text-anchor="middle" font-size="12.5" fill="#334155">Учёт ограничений: 0 ≤ u ≤ u_max, |ΔT| ≤ ΔT_max</text>
+  <text x="635" y="554" text-anchor="middle" font-size="12" font-weight="600" fill="#2b8a3e">→ Оптимальная последовательность</text>
+  <text x="635" y="574" text-anchor="middle" font-size="12" font-weight="600" fill="#2b8a3e">напряжений u*ₖ, u*_{k+1}, ..., u*_{k+H-1}</text>
+
+  <rect x="55" y="460" width="340" height="134" rx="8" fill="#d3f9d8" stroke="#2f9e44" stroke-width="2"/>
+  <text x="225" y="486" text-anchor="middle" font-size="14" font-weight="700" fill="#1e293b">Фиксатор нулевого порядка (ZOH)</text>
+  <text x="225" y="509" text-anchor="middle" font-size="12.5" fill="#334155">Берём только первый шаг u*ₖ</text>
+  <text x="225" y="530" text-anchor="middle" font-size="12.5" fill="#334155">Держим постоянным на такте [tₖ, t_{k+1})</text>
+  <text x="225" y="556" text-anchor="middle" font-size="12" font-weight="600" fill="#2b8a3e">→ Управляющий сигнал на тиристоры</text>
+  <text x="225" y="576" text-anchor="middle" font-size="12" font-weight="600" fill="#2b8a3e">и в модель прогноза на след. такт</text>
+
+  <!-- Стрелка внутри MPC -->
+  <line x1="465" y1="527" x2="400" y2="527" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="430" y="518" text-anchor="middle" font-size="11.5" fill="#334155">u*ₖ ... u*_{k+H-1}</text>
+
+  <!-- Внешние связи между блоками -->
+  <!-- Термопары -> Коррекция -->
+  <line x1="645" y1="146" x2="645" y2="231" stroke="#334155" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <rect x="653" y="170" width="128" height="22" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="657" y="185" font-size="12" font-weight="600" fill="#1e293b">Сырые данные yₖ</text>
+
+  <!-- Коррекция -> MPC -->
+  <line x1="645" y1="370" x2="645" y2="455" stroke="#334155" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <rect x="653" y="394" width="155" height="22" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="657" y="409" font-size="12" font-weight="600" fill="#1e293b">Нач. условие x̂_{k|k}</text>
+
+  <!-- ZOH -> Образец (слева вверх) -->
+  <path d="M 55 527 L 16 527 L 16 103 L 50 103" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <rect x="22" y="295" width="24" height="110" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="38" y="350" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b" transform="rotate(-90 38 350)">Напряжение u*ₖ</text>
+
+  <!-- ZOH -> Прогноз (пунктир) -->
+  <line x1="225" y1="460" x2="225" y2="375" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arrow-dash)"/>
+  <rect x="232" y="394" width="152" height="22" rx="4" fill="#ffffff" opacity="0.9"/>
+  <text x="236" y="409" font-size="11.5" fill="#475569">Прошлое упр. u_{k-1}</text>
+
+  <!-- Коррекция -> Прогноз (обратная связь на след. такт, пунктир) -->
+  <path d="M 465 345 L 400 345" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arrow-dash)"/>
+  <text x="432" y="362" text-anchor="middle" font-size="11" fill="#475569">x̂_{k-1|k-1}</text>
+</svg>
+"""
+
+# ╔═╡ ac5474de-f8f1-476e-8ad6-6a36139cd838
+md"""
+
+Основные функции наблюдателя:
+
+1. Measurements.jl / прогноз EKF переносит неопределённость вперёд через чувствительность модели: ``P_{k\vert{}k-1} = F_k P_{k-1\vert{}k-1} F_k^\top + Q``.
+
+2. Коррекция EKF решает обратную задачу начального состояния: зная чувствительность узлов друг к другу (``P_{k|{}k-1}``) и точность термопар (``R_{k}``), переводит граничную невязку ``\vec{e}_{k}`` в поправку ко всему профилю ``\hat{\vec{T}}_{k\vert{}k} = \hat{\vec{T}}_{k\vert{}k-1} + K_k \vec{e}_k``.
+
+3. Регулятор (MPC) берёт ``\vec{T}_{k|k-1}`` как точное начальное условие и решает обратную граничную задачу на шаг вперёд — подбирает напряжение на лампах ``u_{k}^{*}``.
 """
 
 # ╔═╡ 5294b776-edd7-4ce9-b1af-0457a41a2467
@@ -656,19 +905,17 @@ end
 	"""
 end
 
-# ╔═╡ df1250b6-1c30-4f74-b89b-8edba586112e
-begin 
-	A = SMatrix{2,2}([0.0  1.0; 0.0  0.0])
-	B = SMatrix{2,2}([0.0  0.0; 1.0  -1.0])
-	f(x, p, t) = begin 
-		A,B,V = p
-		return A * x + B * V(t)
-	end
-end
+# ╔═╡ f778e409-49dd-41f2-91a1-b45597ff5674
+md"""
+
+Функция берет параметры уппроксимации ускорения и торможения, создает полиномы Бернштейна и возхвращает (мвекторную функцию от времени , ускорение, торможение)
+
+"""
 
 # ╔═╡ c185e898-aa6a-4827-9d8b-749bf24cfdc5
 
-function f_V(u_params::AbstractVector{T} , v_params::AbstractVector{T} , ::Val{N}= Val(N))  where {T , N}
+function f_V(u_params::AbstractVector{T} , v_params::AbstractVector{T} , ::Val{N}= 						Val(N))  where {T , N}
+	
 	poly_type = ScaledPolynomials.BernsteinSymPoly{N}
 	u = ScaledPolynomials.ScaledPolynomial(poly_type , [u_params...] , T(0.0) , T(1.0))
 	v = ScaledPolynomials.ScaledPolynomial(poly_type , [v_params...] , T(0.0) , T(1.0))
@@ -678,24 +925,15 @@ end
 # ╔═╡ cce943ae-0fd0-463e-9d02-9a7ecdffd260
 V,u_test , v_test = f_V(SVector(u_params) , SVector(v_params) , Val(3))
 
-# ╔═╡ 15182ca5-25b6-4b5f-823f-3757e7af301c
-begin 
-	p = (A,B,V)
-	x0 = SVector{2}([0.0 , 0.0])
-	tspan = (0.0, 1.0)
-	prob = ODEProblem(f, x0, tspan ,p)
-	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
-	pl = plot(sol  , title = "Траектория состояния")
-end
+# ╔═╡ 5d73ede5-fb0f-4c15-8c56-145b3b4661cf
+md"""
 
-# ╔═╡ 680c0136-53c3-4290-8b31-302636bd2ec9
-begin 
-	t_test = range(tspan... , 100)
-	p_u_test = plot(;xlabel = "t" )
-	plot!(p_u_test , t_test , u_test.(t_test) , label = "Ускорение")
-	plot!(p_u_test , t_test , v_test.(t_test), label = "Торможение")
-	title!("Управляющее воздействие")
-end
+Решает диффур с набором параметров и возвращает невязку между решением и заданием x_end
+
+"""
+
+# ╔═╡ ce65ee52-edb1-47d2-bb30-1afff5f14c5d
+md" Формируем функцию для расчета управляющего воздействия из единого вектора параметров"
 
 # ╔═╡ 3b966111-7f12-44d4-90de-763d111faac2
 md"""
@@ -715,30 +953,73 @@ function get_u(p)
 	return (V_cur , u , v)
 end
 
-# ╔═╡ d1021da7-dcbe-4b18-9d06-f264c0ea866d
-function single_ode_solve(p )
-	(V_cur , u_poly , v_poly) = get_u(p)
-	#f(x, p, t)
-	par = (A,B,V_cur)
+# ╔═╡ b516845e-b438-4279-9d7a-7e6ec5a25ee2
+x_end = [ x_end1 , x_end2]
+
+# ╔═╡ cd464e49-9617-49c3-921c-1ba8934f1617
+md"""
+Сопротивление воздуха 
+$(@bind γ Slider(0:1e-2:10 , default = 0.0 , show_value = true) )
+"""
+
+# ╔═╡ df1250b6-1c30-4f74-b89b-8edba586112e
+begin 
+	A = SMatrix{2,2}([0.0  1.0; 
+					  0.0  0.0])
+	
+	B = SMatrix{2,2}([0.0  0.0; 
+					  1.0  -1.0])
+	A_mod = SMatrix{2,2}([0.0  1.0; 
+					  		0.0  γ])
+	function wrap_f(A=A , B=B)
+			f(x, u, t) = begin 
+				return A * x + B * u(t)
+			end
+	end
+end
+
+# ╔═╡ 15182ca5-25b6-4b5f-823f-3757e7af301c
+begin 
 	x0 = SVector{2}([0.0 , 0.0])
 	tspan = (0.0, 1.0)
-	prob = ODEProblem(f, x0, tspan ,par)
+	f = wrap_f()
+	prob = ODEProblem(f, x0, tspan , V)
+	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
+	pl = plot(sol  , title = "Траектория состояния")
+end
+
+# ╔═╡ 680c0136-53c3-4290-8b31-302636bd2ec9
+begin 
+	t_test = range(tspan... , 100)
+	p_u_test = plot(;xlabel = "t" )
+	plot!(p_u_test , t_test , u_test.(t_test) , label = "Ускорение")
+	plot!(p_u_test , t_test , v_test.(t_test), label = "Торможение")
+	title!("Управляющее воздействие")
+end
+
+# ╔═╡ d1021da7-dcbe-4b18-9d06-f264c0ea866d
+function single_ode_solve(p  , fun=f , tstart=0.0 , tend=1.0)
+	(V_cur , u_poly , v_poly) = get_u(p)
+	x0 = SVector{2}([0.0 , 0.0])
+	tspan = (tstart, tend)
+	prob = ODEProblem(fun, x0, tspan , V_cur)
 	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
 	return (sol, u_poly , v_poly)
 end
 
 # ╔═╡ f829c1eb-466a-4e85-b49b-6c9ecc6af5b1
-function single_try(p , x_end)
-	(sol , _) = single_ode_solve(p)
-	return sum((x_end  .- sol[end]).^2)
+function  single_try(fun = f , tstart=0.0 , tend = 1.0)
+		return function single_try(p , x_end)
+					(sol , _) = single_ode_solve(p , fun , tstart , tend)
+					return sum((x_end  .- sol[end]).^2)
+				end
 end
-
-# ╔═╡ b516845e-b438-4279-9d7a-7e6ec5a25ee2
-x_end = [ x_end1 , x_end2]
 
 # ╔═╡ 96f42e65-2d04-4006-896a-cf85d49a1196
 begin 
-	fun  = OptimizationFunction(single_try , AutoForwardDiff())
+	fff = single_try(wrap_f(A_mod))
+	
+	optimfun  = OptimizationFunction(fff , AutoForwardDiff())
 	starting_p = ones(2 * N)
 	starting_p[1] = 0
 	lower_b =  zeros(2 * N)
@@ -747,9 +1028,9 @@ begin
 
 
 	
-	probl = OptimizationProblem(fun, starting_p, x_end , lb = lower_b  , ub = upper_b)
+	probl = OptimizationProblem(optimfun, starting_p, x_end , lb = lower_b  , ub = upper_b)
 	xres = solve(probl , LBFGS())
-	dicr_value = single_try(xres , x_end)
+	dicr_value = fff(xres , x_end)
 	sol_res = single_ode_solve(xres )
 	(_ , u_res , v_res) = get_u(xres)
 	x_end_opt = sol_res[1][end]
@@ -768,6 +1049,9 @@ md"""
 # ╔═╡ b08c7d2c-0a67-4834-bc56-50d5a3ada088
 begin 
 	plot(sol_res[1])
+	scatter!([1.0 ] , [x_end[1]] , markercolor = :blue ,label = "Реальная координата")
+	scatter!([1.0 ] , [x_end[2]] , markercolor = :red , label = "Реальная скорость")
+	xlims!(0.0 , 1.1)
 	title!("Координата/скорость")
 end
 
@@ -780,43 +1064,13 @@ begin
 	title!(p_U , "Управляющий сигнал")
 end
 
+# ╔═╡ 121537c2-3b00-40eb-b88e-f8476ec1ea9b
+
+
 # ╔═╡ 4db45248-93f8-46fa-82f4-52a8ade62a49
 begin 
 
-function cost_function(p, x_end, x_start, t_start, t_end)
-    V_cur = get_u(p, t_start, t_end) # полиномы на [t_start, t_end]
-    prob = ODEProblem(f, x_start, (t_start, t_end), (A, B, V_cur))
-    sol = solve(prob, Tsit5(), reltol = 1e-4, abstol = 1e-4)
-    
-    #  (вес 100)
-    terminal_cost = 100.0 * sum((x_end .- sol(t_end)).^2)
-    
-    # энергия ∫ (u(t)^2 + v(t)^2) dt по сетке из 50 точек
-    ts = range(t_start, t_end, length=50)
-    energy_cost = sum(sum(abs2, V_cur(t)) for t in ts) * (t_end - t_start) / 50.0
-    
-    return terminal_cost + 0.1 * energy_cost
 end
-
-
-lb = zeros(6)
-ub = ones(6)
-
-end
-
-# ╔═╡ ec016807-1614-4422-88a2-affc05f193b5
-md"""
-
-Теперь рассмотрми более приближенную к нашим задачу.
-
-#### Ведение режима нагрева поверхности образца
-
-В качестве основного механизма нагрева у нас используется метод лампового нагрева.  Стандартный способ проведения испытаний на кинетический нагрев  сейчас достаточно простой, нам дан режим ``T_{regime}(t)`` , и у нас есть устройство управления лампами, лампы управляются напряжением ``u(t)`` мы предполагаем , что термопара, заделанная в образец со стороны нагрева показывает нам истинную температуру поверхности. 
-
-Дальше мы берем **П**ропорциональный - **И**нтегрально - **Д**ифференциальный - регулятор  и ведем режим нагрева. 
-
-
-"""
 
 # ╔═╡ 333953cb-5bef-4d4d-b930-bca92df9d294
 md"""
@@ -876,6 +1130,7 @@ drawing
 # ╟─cdea6217-159d-47aa-9a8d-58d5df529b49
 # ╟─da7d173f-c6a7-4892-b8c2-e0c066debd2b
 # ╟─2ae9cc9d-1eb2-4bb3-b607-045145025f53
+# ╟─46dc1030-4b35-4e21-b229-88d5e6d6e6a4
 # ╟─b90648a2-7af2-4e85-8191-b0d677cead52
 # ╟─98756ea0-34a3-4558-886b-1168fc3082c5
 # ╟─f953d42b-a1f5-48b3-917e-9a602f7ab466
@@ -888,23 +1143,28 @@ drawing
 # ╟─e2446c1e-ae0d-48a9-9190-c96412c6dd35
 # ╟─e0552503-bfcb-4b1e-bb55-2d3563a6dfa9
 # ╟─36a95dc8-51d0-4185-9f05-e204e3b16ceb
-# ╠═93aae16c-e85c-4d1d-92f0-90e0f8bed5be
+# ╟─93aae16c-e85c-4d1d-92f0-90e0f8bed5be
 # ╟─7fc5a445-11e0-4356-9850-7e5141105b47
 # ╟─98f09e22-56a8-4bd8-bdb2-50b33d74d7c1
 # ╟─532cccbd-955d-4312-8398-e936a19a84ac
 # ╟─d914cc96-eca6-470a-855b-f1843f81b184
 # ╟─d48a1919-4859-4fe1-9951-b923eb6757cf
 # ╟─f84e8637-6815-4969-b6e4-bcd42b5c1810
-# ╠═6ffcb875-b936-4132-bebc-f21032e42eba
+# ╟─6ffcb875-b936-4132-bebc-f21032e42eba
 # ╟─4f2e5f53-1f17-4320-b6fd-c8636ebc5a17
 # ╟─3830bebf-a419-46dd-a935-d1f52d28fe00
 # ╟─2c521e15-6b78-4e7c-bf51-21c5d5310d35
 # ╟─e4c80a21-431b-40dc-8a64-f476b233eaca
-# ╠═3545258e-ef28-45b3-930c-f1743d253785
+# ╟─3545258e-ef28-45b3-930c-f1743d253785
 # ╟─25711b6a-52c0-4ba3-8493-5ed70602a2f8
 # ╟─6c3328ef-c502-4544-8d72-d6c5131fdcf6
 # ╟─96a52793-55cb-4393-bc8f-c40e7d16ee06
 # ╟─39934f85-7e47-460e-a1ae-270f3eedb265
+# ╟─f7787125-c7d6-4665-a5ff-58eb69f5aa26
+# ╟─b7b7430e-9669-465d-b94a-faffd08ad564
+# ╟─b98f1c5b-8642-4f74-97f8-12ccf10e056e
+# ╟─da26f527-841e-4a54-83d8-d85f71eb2e87
+# ╟─ac5474de-f8f1-476e-8ad6-6a36139cd838
 # ╟─5294b776-edd7-4ce9-b1af-0457a41a2467
 # ╟─82528482-867d-488a-9d58-2dd9c5911f5c
 # ╟─e40581bf-5a53-412a-a381-d8e5241def9a
@@ -912,24 +1172,28 @@ drawing
 # ╟─36b406e3-c12c-405c-aae2-8248d3a731a3
 # ╟─2dd7f9c2-5f7e-4b9e-9a3d-b76c545f1e40
 # ╟─c43b5852-3f6a-49a9-92a1-e56f255098da
-# ╠═680c0136-53c3-4290-8b31-302636bd2ec9
+# ╟─680c0136-53c3-4290-8b31-302636bd2ec9
 # ╟─15182ca5-25b6-4b5f-823f-3757e7af301c
 # ╠═cce943ae-0fd0-463e-9d02-9a7ecdffd260
-# ╟─df1250b6-1c30-4f74-b89b-8edba586112e
+# ╠═df1250b6-1c30-4f74-b89b-8edba586112e
 # ╠═de9f88b2-5506-49ed-9bae-93edeccb8da6
+# ╟─f778e409-49dd-41f2-91a1-b45597ff5674
 # ╠═c185e898-aa6a-4827-9d8b-749bf24cfdc5
+# ╟─5d73ede5-fb0f-4c15-8c56-145b3b4661cf
 # ╠═f829c1eb-466a-4e85-b49b-6c9ecc6af5b1
+# ╟─ce65ee52-edb1-47d2-bb30-1afff5f14c5d
 # ╠═333a44c7-188f-44a6-940c-689113f1246d
 # ╠═d1021da7-dcbe-4b18-9d06-f264c0ea866d
 # ╟─3b966111-7f12-44d4-90de-763d111faac2
 # ╠═82d42bf8-5361-47ee-98c5-00308f48d137
 # ╟─b516845e-b438-4279-9d7a-7e6ec5a25ee2
 # ╟─08015dd9-4e43-44c9-a3d9-c960a8985bd9
+# ╟─cd464e49-9617-49c3-921c-1ba8934f1617
 # ╟─b08c7d2c-0a67-4834-bc56-50d5a3ada088
 # ╟─5ef28230-3763-4866-90c0-8713b1a362f3
 # ╠═96f42e65-2d04-4006-896a-cf85d49a1196
+# ╠═121537c2-3b00-40eb-b88e-f8476ec1ea9b
 # ╠═4db45248-93f8-46fa-82f4-52a8ade62a49
-# ╟─ec016807-1614-4422-88a2-affc05f193b5
 # ╠═333953cb-5bef-4d4d-b930-bca92df9d294
 # ╠═820c619f-ed04-400f-b6f1-9bbc84dccf80
 # ╠═cfd7434e-1fd4-4b12-ba0d-e0f9a9009119
