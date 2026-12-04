@@ -2,7 +2,7 @@
 
 julia_version = "1.12.7"
 manifest_format = "2.0"
-project_hash = "90b44f8dacaf1117552cda96356bf62d47d5f3ec"
+project_hash = "dffe7a8a17822681d3bad13f26a011355253a74b"
 
 [[deps.ADNLPModels]]
 deps = ["ADTypes", "DifferentiationInterface", "ForwardDiff", "LinearAlgebra", "NLPModels", "ReverseDiff", "SparseArrays", "SparseConnectivityTracer", "SparseMatrixColorings"]
@@ -447,6 +447,14 @@ deps = ["Markdown", "PrecompileTools"]
 git-tree-sha1 = "5dbd5150b96f29553fc3b553c6bfb0eadf7ac204"
 uuid = "adafc99b-e345-5852-983c-f28acb93d879"
 version = "0.3.3"
+
+[[deps.CustomPlutoFunctions]]
+deps = ["HypertextLiteral", "PlutoUI"]
+git-tree-sha1 = "60098da44b915270832ff995feed880c50e69c43"
+repo-rev = "main"
+repo-url = "https://github.com/Manarom/CustomPlutoFunctions.git"
+uuid = "dbae44ed-5741-4516-b1ad-20bba264af29"
+version = "0.0.1"
 
 [[deps.DataAPI]]
 git-tree-sha1 = "abe83f3a2f1b857aac70ef8b269080af17764bbe"

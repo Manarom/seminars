@@ -1,5 +1,6 @@
 [deps]
 BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+CustomPlutoFunctions = "dbae44ed-5741-4516-b1ad-20bba264af29"
 HypertextLiteral = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
 InverseHeatTransfer = "2c8319c5-a44e-4544-92ed-020a4e1f37f0"
 LowLevelParticleFilters = "d9d29d28-c116-5dba-9239-57a5fe23875b"
@@ -13,5 +14,6 @@ ScaledPolynomials = "d11bbabd-dab6-4367-9c65-d486568a54a8"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
 [sources]
-ScaledPolynomials = {url = "https://github.com/Manarom/ScaledPolynomials.jl.git"}
 InverseHeatTransfer = {url = "https://github.com/Manarom/InverseHeatTransfer.jl.git"}
+ScaledPolynomials = {url = "https://github.com/Manarom/ScaledPolynomials.jl.git"}
+CustomPlutoFunctions = {url = "https://github.com/Manarom/CustomPlutoFunctions.git"}

@@ -29,10 +29,10 @@ begin
 	using BenchmarkTools
 	using HypertextLiteral
 	using InverseHeatTransfer
+	using BenchmarkTools
+	using Optimization , OptimizationOptimJL
+	using CustomPlutoFunctions
 end
-
-# ╔═╡ de9f88b2-5506-49ed-9bae-93edeccb8da6
-using Optimization , OptimizationOptimJL
 
 # ╔═╡ 0fa0e9be-0d76-42cd-9682-31bfcd6c76ee
 begin 
@@ -86,57 +86,8 @@ md"""
 
 """
 
-# ╔═╡ 98756ea0-34a3-4558-886b-1168fc3082c5
-
-
-@bind drawing @htl("""
-<div>
-    <canvas id="paint" width="600" height="400" style="border: 1px solid #ccc; cursor: crosshair; background: white;"></canvas>
-    <br>
-    <button id="clear">Очистить</button>
-    <script>
-        const div = currentScript.parentElement;
-        const canvas = div.querySelector("#paint");
-        const ctx = canvas.getContext("2d");
-        const clearBtn = div.querySelector("#clear");
-        
-        let isDrawing = false;
-        let strokes = [];
-        let currentStroke = [];
-
-        canvas.addEventListener("mousedown", (e) => {
-            isDrawing = true;
-            currentStroke = [[e.offsetX, e.offsetY]];
-            ctx.beginPath();
-            ctx.moveTo(e.offsetX, e.offsetY);
-        });
-
-        canvas.addEventListener("mousemove", (e) => {
-            if (!isDrawing) return;
-            currentStroke.push([e.offsetX, e.offsetY]);
-            ctx.lineTo(e.offsetX, e.offsetY);
-            ctx.stroke();
-        });
-
-        window.addEventListener("mouseup", () => {
-            if (!isDrawing) return;
-            isDrawing = false;
-            strokes.push(currentStroke);
-            div.value = strokes;
-            div.dispatchEvent(new CustomEvent("input"));
-        });
-
-        clearBtn.addEventListener("click", () => {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            strokes = [];
-            div.value = strokes;
-            div.dispatchEvent(new CustomEvent("input"));
-        });
-
-        div.value = [];
-    </script>
-</div>
-""")
+# ╔═╡ 8c0b8169-27d9-4bff-a187-5900f963895a
+@bind draw CustomPlutoFunctions.drawing_board()
 
 # ╔═╡ f953d42b-a1f5-48b3-917e-9a602f7ab466
 md"""
@@ -905,6 +856,25 @@ end
 	"""
 end
 
+# ╔═╡ 333b1ac4-4bde-4088-9379-214bfc496c9c
+begin 
+	A = SMatrix{2,2}([0.0  1.0; 
+					  0.0  0.0])
+	
+	B = SMatrix{2,2}([0.0  0.0; 
+					  1.0  -1.0])
+end
+
+# ╔═╡ df1250b6-1c30-4f74-b89b-8edba586112e
+begin 
+	function state_equation(;A=A , B=B)
+			f(x, u, t) = begin 
+				return A * x + B * u(t)
+			end
+		return f
+	end
+end
+
 # ╔═╡ f778e409-49dd-41f2-91a1-b45597ff5674
 md"""
 
@@ -915,7 +885,6 @@ md"""
 # ╔═╡ c185e898-aa6a-4827-9d8b-749bf24cfdc5
 
 function f_V(u_params::AbstractVector{T} , v_params::AbstractVector{T} , ::Val{N}= 						Val(N))  where {T , N}
-	
 	poly_type = ScaledPolynomials.BernsteinSymPoly{N}
 	u = ScaledPolynomials.ScaledPolynomial(poly_type , [u_params...] , T(0.0) , T(1.0))
 	v = ScaledPolynomials.ScaledPolynomial(poly_type , [v_params...] , T(0.0) , T(1.0))
@@ -924,6 +893,24 @@ end
 
 # ╔═╡ cce943ae-0fd0-463e-9d02-9a7ecdffd260
 V,u_test , v_test = f_V(SVector(u_params) , SVector(v_params) , Val(3))
+
+# ╔═╡ 15182ca5-25b6-4b5f-823f-3757e7af301c
+begin 
+	tspan = (0.0, 1.0)
+	f = state_equation()
+	prob = ODEProblem(f, SVector{2}([0.0 , 0.0]), tspan , V)
+	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
+	pl = plot(sol  , title = "Траектория состояния")
+end
+
+# ╔═╡ 680c0136-53c3-4290-8b31-302636bd2ec9
+begin 
+	t_test = range(tspan... , 100)
+	p_u_test = plot(;xlabel = "t" )
+	plot!(p_u_test , t_test , u_test.(t_test) , label = "Ускорение")
+	plot!(p_u_test , t_test , v_test.(t_test), label = "Торможение")
+	title!("Управляющее воздействие")
+end
 
 # ╔═╡ 5d73ede5-fb0f-4c15-8c56-145b3b4661cf
 md"""
@@ -934,6 +921,14 @@ md"""
 
 # ╔═╡ ce65ee52-edb1-47d2-bb30-1afff5f14c5d
 md" Формируем функцию для расчета управляющего воздействия из единого вектора параметров"
+
+# ╔═╡ f0007923-95a2-4190-a8b1-4e866c771209
+md"""
+Стартовая координата $(@bind(x01 ,Slider(1:1e-2:100 , default = 1.0 , show_value = true)))
+
+
+Стартовая скорость $(@bind(x02 ,Slider(0.0:1e-2:100, default = 0.0 , show_value = true)))
+"""
 
 # ╔═╡ 3b966111-7f12-44d4-90de-763d111faac2
 md"""
@@ -949,8 +944,25 @@ md" Степень полинома для экстраполяции $(@bind N 
 
 # ╔═╡ 333a44c7-188f-44a6-940c-689113f1246d
 function get_u(p)
-	(V_cur , u , v) = f_V(p[1:N] , p[(N + 1):end])
+	(V_cur , u , v) = f_V(p[1:N] , p[(N + 1):end] , Val(N))
 	return (V_cur , u , v)
+end
+
+# ╔═╡ d1021da7-dcbe-4b18-9d06-f264c0ea866d
+function single_ode_solve(p  ; fun=f , tstart=0.0 , tend=1.0 , x0 = SVector{2}([0.0 					, 0.0]))
+	(V_cur , u_poly , v_poly) = get_u(p)
+	tspan = (tstart, tend)
+	prob = ODEProblem(fun, x0, tspan , V_cur)
+	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
+	return (sol, u_poly , v_poly)
+end
+
+# ╔═╡ f829c1eb-466a-4e85-b49b-6c9ecc6af5b1
+function  single_try(;fun = f , tstart=0.0 , tend = 1.0 , x0 = SVector{2}((0.0 , 0.0)))
+		return function single_try_wrapped(p , x_end)
+					(sol , _) = single_ode_solve(p ;fun = fun , tstart = tstart , tend = tend , x0=x0)
+					return sum((x_end  .- sol[end]).^2) + 1e-4 * sum(p.^2)
+				end
 end
 
 # ╔═╡ b516845e-b438-4279-9d7a-7e6ec5a25ee2
@@ -962,80 +974,48 @@ md"""
 $(@bind γ Slider(0:1e-2:10 , default = 0.0 , show_value = true) )
 """
 
-# ╔═╡ df1250b6-1c30-4f74-b89b-8edba586112e
-begin 
-	A = SMatrix{2,2}([0.0  1.0; 
-					  0.0  0.0])
-	
-	B = SMatrix{2,2}([0.0  0.0; 
-					  1.0  -1.0])
+# ╔═╡ 6a9d6307-7ed1-41d6-b3fd-ca7c3ae21898
 	A_mod = SMatrix{2,2}([0.0  1.0; 
-					  		0.0  γ])
-	function wrap_f(A=A , B=B)
-			f(x, u, t) = begin 
-				return A * x + B * u(t)
-			end
-	end
-end
-
-# ╔═╡ 15182ca5-25b6-4b5f-823f-3757e7af301c
-begin 
-	x0 = SVector{2}([0.0 , 0.0])
-	tspan = (0.0, 1.0)
-	f = wrap_f()
-	prob = ODEProblem(f, x0, tspan , V)
-	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
-	pl = plot(sol  , title = "Траектория состояния")
-end
-
-# ╔═╡ 680c0136-53c3-4290-8b31-302636bd2ec9
-begin 
-	t_test = range(tspan... , 100)
-	p_u_test = plot(;xlabel = "t" )
-	plot!(p_u_test , t_test , u_test.(t_test) , label = "Ускорение")
-	plot!(p_u_test , t_test , v_test.(t_test), label = "Торможение")
-	title!("Управляющее воздействие")
-end
-
-# ╔═╡ d1021da7-dcbe-4b18-9d06-f264c0ea866d
-function single_ode_solve(p  , fun=f , tstart=0.0 , tend=1.0)
-	(V_cur , u_poly , v_poly) = get_u(p)
-	x0 = SVector{2}([0.0 , 0.0])
-	tspan = (tstart, tend)
-	prob = ODEProblem(fun, x0, tspan , V_cur)
-	sol = solve(prob, Tsit5(), reltol = 1e-3, abstol = 1e-3)
-	return (sol, u_poly , v_poly)
-end
-
-# ╔═╡ f829c1eb-466a-4e85-b49b-6c9ecc6af5b1
-function  single_try(fun = f , tstart=0.0 , tend = 1.0)
-		return function single_try(p , x_end)
-					(sol , _) = single_ode_solve(p , fun , tstart , tend)
-					return sum((x_end  .- sol[end]).^2)
-				end
-end
+					  		0.0  -γ]);
 
 # ╔═╡ 96f42e65-2d04-4006-896a-cf85d49a1196
-begin 
-	fff = single_try(wrap_f(A_mod))
-	
-	optimfun  = OptimizationFunction(fff , AutoForwardDiff())
-	starting_p = ones(2 * N)
-	starting_p[1] = 0
+function single_controller_loop(x0 , x_end ; A=A  , starting_p=nothing , 				optimfun = nothing , tstart = 0 , tend = 1.0) 
+	if isnothing(optimfun)
+		fff = single_try(fun = state_equation(A=A), 
+						 tstart = tstart , 
+						 tend = tend , 
+						 x0 = x0)
+		
+		optimfun  = OptimizationFunction(fff , AutoForwardDiff())
+	end
+	if isnothing(starting_p)
+		starting_p = ones(2 * N)
+		starting_p[1] = 0
+	end
 	lower_b =  zeros(2 * N)
 	upper_b  = 1000 * ones(2 * N)
 	upper_b[1] = 0.1
 
 
 	
-	probl = OptimizationProblem(optimfun, starting_p, x_end , lb = lower_b  , ub = upper_b)
+	probl = OptimizationProblem(optimfun, starting_p, x_end , 
+								lb = lower_b  ,
+								ub = 	upper_b)
+	
 	xres = solve(probl , LBFGS())
 	dicr_value = fff(xres , x_end)
-	sol_res = single_ode_solve(xres )
+	sol_res = single_ode_solve(xres   , fun = state_equation(A=A) , x0 = x0)
 	(_ , u_res , v_res) = get_u(xres)
 	x_end_opt = sol_res[1][end]
+	return (sol_res , u_res , v_res , x_end_opt)
 end
 	
+
+# ╔═╡ a03a60a0-921d-43c0-8c9e-af858c811917
+begin 
+	x0 = SVector((x01 , x02))
+	(sol_res , u_res , v_res , x_end_opt) = single_controller_loop(x0 , x_end , A = A_mod)
+end
 
 # ╔═╡ 08015dd9-4e43-44c9-a3d9-c960a8985bd9
 md"""
@@ -1046,15 +1026,6 @@ md"""
 Скорость: $(x_end_opt[2])
 """
 
-# ╔═╡ b08c7d2c-0a67-4834-bc56-50d5a3ada088
-begin 
-	plot(sol_res[1])
-	scatter!([1.0 ] , [x_end[1]] , markercolor = :blue ,label = "Реальная координата")
-	scatter!([1.0 ] , [x_end[2]] , markercolor = :red , label = "Реальная скорость")
-	xlims!(0.0 , 1.1)
-	title!("Координата/скорость")
-end
-
 # ╔═╡ 5ef28230-3763-4866-90c0-8713b1a362f3
 begin 
 	t_plot= range(0,1,100)
@@ -1064,11 +1035,32 @@ begin
 	title!(p_U , "Управляющий сигнал")
 end
 
-# ╔═╡ 121537c2-3b00-40eb-b88e-f8476ec1ea9b
+# ╔═╡ b08c7d2c-0a67-4834-bc56-50d5a3ada088
+begin 
+	plot(sol_res[1])
+	scatter!([1.0 ] , [x_end[1]] , markercolor = :blue ,label = "Задание координата")
+	scatter!([1.0 ] , [x_end[2]] , markercolor = :red , label = "Задание скорость")
+	xlims!(0.0 , 1.1)
+	title!("Координата/скорость")
+end
 
+# ╔═╡ 373da0b6-70b3-4a36-9899-41f113aef3d0
+@bind trajectory_regime CustomPlutoFunctions.multi_values_table(Slider , (:t1 , :t2 , :t3 , :t4 , :t5 , :t6) , default_values = ntuple(6) do i
+		range(0,200,2001)
+end,
+defaults= (20.0 , 40.0 , 90.0 , 90.0 , 120.0 , 120.0) , show_value = true
+)
+
+# ╔═╡ 121537c2-3b00-40eb-b88e-f8476ec1ea9b
+begin
+	x_regime = [trajectory_regime...]
+	t_regime = collect(range(1 , 6.0 , 6))
+	plot(t_regime , x_regime , marker = :circle)
+end
 
 # ╔═╡ 4db45248-93f8-46fa-82f4-52a8ade62a49
 begin 
+    for (t , x_end) in zip(t_regime , x_regim)
 
 end
 
@@ -1125,14 +1117,14 @@ md"""
 drawing
 
 # ╔═╡ Cell order:
-# ╟─c239e2e0-e6a2-11f1-a170-cda53aa43fff
+# ╠═c239e2e0-e6a2-11f1-a170-cda53aa43fff
 # ╟─0fa0e9be-0d76-42cd-9682-31bfcd6c76ee
 # ╟─cdea6217-159d-47aa-9a8d-58d5df529b49
 # ╟─da7d173f-c6a7-4892-b8c2-e0c066debd2b
 # ╟─2ae9cc9d-1eb2-4bb3-b607-045145025f53
 # ╟─46dc1030-4b35-4e21-b229-88d5e6d6e6a4
 # ╟─b90648a2-7af2-4e85-8191-b0d677cead52
-# ╟─98756ea0-34a3-4558-886b-1168fc3082c5
+# ╠═8c0b8169-27d9-4bff-a187-5900f963895a
 # ╟─f953d42b-a1f5-48b3-917e-9a602f7ab466
 # ╟─1e782f29-79dd-4386-81ae-bdd23f0e84c8
 # ╟─bf0693d0-ca05-419c-9f70-e64f81283c53
@@ -1173,25 +1165,29 @@ drawing
 # ╟─2dd7f9c2-5f7e-4b9e-9a3d-b76c545f1e40
 # ╟─c43b5852-3f6a-49a9-92a1-e56f255098da
 # ╟─680c0136-53c3-4290-8b31-302636bd2ec9
-# ╟─15182ca5-25b6-4b5f-823f-3757e7af301c
+# ╠═15182ca5-25b6-4b5f-823f-3757e7af301c
 # ╠═cce943ae-0fd0-463e-9d02-9a7ecdffd260
+# ╠═333b1ac4-4bde-4088-9379-214bfc496c9c
+# ╠═6a9d6307-7ed1-41d6-b3fd-ca7c3ae21898
 # ╠═df1250b6-1c30-4f74-b89b-8edba586112e
-# ╠═de9f88b2-5506-49ed-9bae-93edeccb8da6
 # ╟─f778e409-49dd-41f2-91a1-b45597ff5674
 # ╠═c185e898-aa6a-4827-9d8b-749bf24cfdc5
 # ╟─5d73ede5-fb0f-4c15-8c56-145b3b4661cf
 # ╠═f829c1eb-466a-4e85-b49b-6c9ecc6af5b1
 # ╟─ce65ee52-edb1-47d2-bb30-1afff5f14c5d
-# ╠═333a44c7-188f-44a6-940c-689113f1246d
+# ╟─333a44c7-188f-44a6-940c-689113f1246d
 # ╠═d1021da7-dcbe-4b18-9d06-f264c0ea866d
+# ╟─f0007923-95a2-4190-a8b1-4e866c771209
 # ╟─3b966111-7f12-44d4-90de-763d111faac2
-# ╠═82d42bf8-5361-47ee-98c5-00308f48d137
+# ╟─82d42bf8-5361-47ee-98c5-00308f48d137
 # ╟─b516845e-b438-4279-9d7a-7e6ec5a25ee2
 # ╟─08015dd9-4e43-44c9-a3d9-c960a8985bd9
 # ╟─cd464e49-9617-49c3-921c-1ba8934f1617
-# ╟─b08c7d2c-0a67-4834-bc56-50d5a3ada088
 # ╟─5ef28230-3763-4866-90c0-8713b1a362f3
+# ╠═b08c7d2c-0a67-4834-bc56-50d5a3ada088
 # ╠═96f42e65-2d04-4006-896a-cf85d49a1196
+# ╠═a03a60a0-921d-43c0-8c9e-af858c811917
+# ╠═373da0b6-70b3-4a36-9899-41f113aef3d0
 # ╠═121537c2-3b00-40eb-b88e-f8476ec1ea9b
 # ╠═4db45248-93f8-46fa-82f4-52a8ade62a49
 # ╠═333953cb-5bef-4d4d-b930-bca92df9d294
