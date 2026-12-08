@@ -118,6 +118,6 @@ Pluto.run()
 
 Семинар 31. Анализ чувствительности методом прямого дифференцирования [pdf](./applications/InverseHeatTransfer/sem31/pdfs/sem31.pdf), [jl](./applications/InverseHeatTransfer/sem31/sem31.jl)
 
-### Теория автоматического управления 
+### Теория оптимального управления 
 
-Семинар 32. Основные понятия теории управления [pdf]
+Семинар 32. Основные понятия теории управления [pdf](./applications\OptimialControlTheory\sem32\pdfs\sem32.pdf) , [jl](./applications\OptimialControlTheory\sem32\sem32.jl)
