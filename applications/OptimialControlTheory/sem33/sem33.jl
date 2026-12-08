@@ -77,7 +77,7 @@ md"""
 md"""
 ##### Дифференцирование конечно-разностной схемы
 
-Чтобы получить уравнение для столбца матрицы чувствительности ``\vec{J}^m = \frac{d \vec{T}^m}{d p}``, продифференцируем исходную конечно-разностную схему Кранка-Николсона по параметру ``p``:
+Чтобы получить уравнение для столбца матрицы чувствительности ``\vec{J}^m_i= \frac{d \vec{T}^m}{d p_i}`` (далее индекс координаты писать не будем), продифференцируем исходную конечно-разностную схему Кранка-Николсона по параметру ``p``:
 
 ``C^m \vec{T}^{m+1} = N^m \vec{T}^m + \vec{b}^m``
 
@@ -101,11 +101,11 @@ md"""
 ###### 1. Общий вид шага по времени
 Применяя правило дифференцирования произведения к обеим частям уравнения, получаем:
 
-``C^m \frac{\partial \vec{T}^{m+1}}{\partial p} + \frac{\partial C^m}{\partial p} \vec{T}^{m+1} = N^m \frac{\partial \vec{T}^m}{\partial p} + \frac{\partial N^m}{\partial p} \vec{T}^m + \frac{\partial \vec{b}^m}{\partial p}``
+``C^m \frac{d\vec{T}^{m+1}}{d p} + \frac{d C^m}{d p} \vec{T}^{m+1} = N^m \frac{ \vec{T}^m}{d p} + \frac{d N^m}{d p} \vec{T}^m + \frac{d \vec{b}^m}{d p}``
 
 Перегруппировав слагаемые относительно искомого вектора ``\vec{J}^{m+1}``, получаем итерационную схему:
 
-``C^m \vec{J}^{m+1} = N^m \vec{J}^m + \left[ \frac{\partial N^m}{\partial p} \vec{T}^m - \frac{\partial C^m}{\partial p} \vec{T}^{m+1} + \frac{\partial \vec{b}^m}{\partial p} \right]``
+``C^m \vec{J}^{m+1} = N^m \vec{J}^m + \left[ \frac{d N^m}{d p} \vec{T}^m - \frac{d C^m}{d p} \vec{T}^{m+1} + \frac{d \vec{b}^m}{d p} \right]``
 
 """
 
@@ -113,21 +113,115 @@ md"""
 md"""
 
 ###### 2. Производные матриц системы
-Матрицы производных ``\frac{\partial C^m}{\partial p}`` и ``\frac{\partial N^m}{\partial p}`` сохраняют **трехдиагональную структуру** исходных матриц (а это значит что можно испольовать быстрые алгоритмы), где вместо коэффициентов ``F_n^m`` стоят их производные по параметру:
+Матрицы производных ``\frac{d C^m}{d p}`` и ``\frac{d N^m}{d p}`` сохраняют **трехдиагональную структуру** исходных матриц (а это значит что можно испольовать быстрые алгоритмы), где вместо коэффициентов ``F_n^m`` стоят их производные по параметру. 
 
-``\frac{\partial C^m}{\partial p} = \begin{bmatrix}
-\frac{\partial F_{1}^m}{\partial p} & - \frac{1}{2}\frac{\partial F_{1}^m}{\partial p} & 0 & \dots \cr
--\frac{1}{2}\frac{\partial F_{2}^m}{\partial p} & \frac{\partial F_{2}^m}{\partial p} & -\frac{1}{2}\frac{\partial F_{2}^m}{\partial p} & \dots \cr
-0 & -\frac{1}{2}\frac{\partial F_{3}^m}{\partial p} & \frac{\partial F_{3}^m}{\partial p} & \dots \cr
-\vdots & \vdots & \vdots & \ddots
-\end{bmatrix}``
 
+Но прежде, чем их дифференцировать удобно переписать их в более компактной форме:
+
+``C = I - \frac{1}{2}diag(\vec{F})L``
+
+``N = I + \frac{1}{2}diag(\vec{F})L``
+
+``diag(\vec{F})`` - операция диагонализации  , ``\vec{F}`` - вектор чисел Фурье для каждой температуры в предыдущий момент времени, далее будем обозначать через произведение Адамара:
+
+``diag(\vec{F})L \equiv \vec{F} ∘ L``
+
+И в матлабе и в джулии произведение векора на матрицу через точку ``a.*A`` дает как раз умножение ``diag(\vec{F})L`` 
+
+``L``  - постоянная матрица:
+
+``L = \matrix{
+-2 & 1 & 0 & \cdots & 0 \cr
+1 & -2 & 1 & \cdots & 0 \cr
+0 & 1 & -2 & \cdots & 0 \cr
+\vdots & \vdots & \vdots & \ddots & 1 \cr
+0 & 0 & 0 & 1 & -2
+}``
+
+
+"""
+
+# ╔═╡ b23406a3-7025-42e1-8141-e7bb2ef4877b
+ begin 
+	a = [1,2,3]
+	  A = ones(3,3)
+	@show a.*A
+	  @show A .*a
+ end
+
+# ╔═╡ 4d0d56f2-2012-43cf-ad54-b7da955af49d
+md"""
+
+
+``\frac{d C^m}{d p} = -\frac{1}{2}\frac{d\vec{F}}{dp} ∘ L``
+
+``\frac{d N^m}{d p} = \frac{1}{2}\frac{d\vec{F}}{dp} ∘ L``
+
+``F_{n}^m(\vec{p}) = \frac{a_{n}^m\Delta t}{\Delta x^2}``
+
+Мы уже считали формулу для  дифференцирования температуропроводности в семинаре по анализу чувствительности (семинар 31)
+
+``\frac{d F_{n}^m}{d p} = \frac{\partial \vec{F}}{\partial p} + \frac{\partial F_n^m}{\partial T} \frac{dT}{dp}``
+
+В векторной записи:
+
+``\frac{d \vec{F}^m}{d p} = \frac{\partial \vec{F}^m }{\partial p} + \frac{\partial \vec{F}^m}{\partial T} ∘ \vec{J}^m``
+
+При дифференцировании только по параметрам теплопроводности :
+
+``\frac{\Delta t}{\Delta x^2} [\frac{1}{C(T)} \frac {\partial \lambda}{\partial  b_i} + \frac  {\lambda'C - C'\lambda}{C^2}\frac{d T}{d b_i} ]``
+
+Подставив в запись получим:
+
+``\frac{d C^m}{d p} = -\frac{1}{2}[ \frac{\partial \vec{F}^m }{\partial p} + \frac{\partial \vec{F}^m}{\partial T} ∘ \vec{J}^m] ∘ L = ``
+
+`` = -\frac{1}{2}\frac{\partial \vec{F}^m }{\partial p} ``
+
+
+``\frac{d N^m}{d p} = \frac{1}{2}[ \frac{\partial \vec{F}^m }{\partial p} + \frac{\partial \vec{F}^m}{\partial T} ∘ \vec{J}^m] ∘ L``
+
+"""
+
+# ╔═╡ f290a9fb-053b-4db9-8c50-c95d14af4a5a
+md"""
+
+Подставив в запись получим:
+
+``\frac{d C^m}{d p} = -\frac{1}{2}[ \frac{\partial \vec{F}^m }{\partial p} + \frac{\partial \vec{F}^m}{\partial T} ∘ \vec{J}^m] ∘ L ``
+
+
+``\frac{d N^m}{d p} = \frac{1}{2}[ \frac{\partial \vec{F}^m }{\partial p} + \frac{\partial \vec{F}^m}{\partial T} ∘ \vec{J}^m] ∘ L``
+
+
+``C^m \vec{J}^{m+1} = N^m \vec{J}^m +  \frac{1}{2}[ \frac{\partial \vec{F}^m }{\partial p} + \frac{\partial \vec{F}^m}{\partial T} ∘ \vec{J}^m] ∘ L \vec{T}^m + ``
+
+`` + \frac{1}{2}[ \frac{\partial \vec{F}^m }{\partial p} + \frac{\partial \vec{F}^m}{\partial T} ∘ \vec{J}^m] ∘ L \vec{T}^{m+1} + \frac{d \vec{b}^m}{d p} ``
+
+``C^m \vec{J}^{m+1} = N^m \vec{J}^m +  \frac{1}{2}[ \frac{\partial \vec{F}^m }{\partial p} + \frac{\partial \vec{F}^m}{\partial T} ∘ \vec{J}^m] ∘ (L [ \vec{T}^m +\vec{T}^{m+1}]) + \frac{d \vec{b}^m}{d p} ``
+
+"""
+
+# ╔═╡ ee7c6313-16db-453f-80db-6f2af77ab694
+md"""
+
+``
+C^m \vec{J}^{m+1} = \left[N^m + \frac{1}{2}\mathrm{diag}\!\left(\frac{\partial \vec{F}^m}{\partial \vec{T}^m} \circ L(\vec{T}^m + \vec{T}^{m+1})\right)\right]\vec{J}^m +
+``
+
+``
+ \frac{1}{2}\left[\frac{\partial \vec{F}^m}{\partial p} \circ L(\vec{T}^m + \vec{T}^{m+1})\right] + \frac{d \vec{b}^m}{d p}
+``
+
+"""
+
+# ╔═╡ 8d043e4f-d8fd-4abf-a134-3037c4b88f57
+md"""
 
 ###### 3. Дифференцирование нелинейного вектора источника
 Для компонент вектора ``[\vec{b}^m]_n = F_{n}^m \phi_{n}^m (T^{m}_{n-1} - T^{m}_{n+1})^2`` производная по параметру вычисляется по цепному правилу:
 
-``\frac{\partial [\vec{b}^m]_n}{\partial p} = \frac{\partial F_n^m}{\partial p} \phi_n^m (T_{n-1}^m - T_{n+1}^m)^2 + ``
-``F_n^m\frac{\partial \phi_n^m}{\partial p}(T_{n-1}^m - T_{n+1}^m)^2 +  2 F_n^m \phi_n^m (T_{n-1}^m - T_{n+1}^m) \cdot (Z_{n-1}^m - Z_{n+1}^m)``
+``\frac{d[\vec{b}^m]_n}{d p} = \frac{d F_n^m}{d p} \phi_n^m (T_{n-1}^m - T_{n+1}^m)^2 + ``
+``F_n^m\frac{d \phi_n^m}{d p}(T_{n-1}^m - T_{n+1}^m)^2 +  2 F_n^m \phi_n^m (T_{n-1}^m - T_{n+1}^m) \cdot (Z_{n-1}^m - Z_{n+1}^m)``
 
 ###### Резюме:
 
@@ -135,9 +229,27 @@ md"""
 
 """
 
+# ╔═╡ e7c84b92-1111-44ff-bd67-9308a7704158
+md"""
+
+``\begin{bmatrix}
+\frac{d F_{1}^m}{d p} & - \frac{1}{2}\frac{d F_{1}^m}{d p} & 0 & \dots \cr
+-\frac{1}{2}\frac{d F_{2}^m}{d p} & \frac{d F_{2}^m}{d p} & -\frac{1}{2}\frac{d F_{2}^m}{d p} & \dots \cr
+0 & -\frac{1}{2}\frac{d F_{3}^m}{d p} & \frac{d F_{3}^m}{d p} & \dots \cr
+\vdots & \vdots & \vdots & \ddots
+\end{bmatrix}``
+
+"""
+
 # ╔═╡ Cell order:
 # ╠═0c7bad90-f2f4-11f1-9402-8bd30ee856e5
 # ╟─d1f5c029-578a-4f99-b7f4-935939c748b8
 # ╟─5b69c36d-7bff-4ab2-b585-b46866ebb6f2
-# ╟─6e8323b4-5582-4f75-8eb4-611db0c24484
+# ╠═6e8323b4-5582-4f75-8eb4-611db0c24484
 # ╠═843ddb98-f28a-4b2c-baa1-5725b28d2a28
+# ╠═b23406a3-7025-42e1-8141-e7bb2ef4877b
+# ╠═4d0d56f2-2012-43cf-ad54-b7da955af49d
+# ╟─f290a9fb-053b-4db9-8c50-c95d14af4a5a
+# ╠═ee7c6313-16db-453f-80db-6f2af77ab694
+# ╠═8d043e4f-d8fd-4abf-a134-3037c4b88f57
+# ╠═e7c84b92-1111-44ff-bd67-9308a7704158
