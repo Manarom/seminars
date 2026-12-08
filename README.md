@@ -1,7 +1,21 @@
-# Семинары по матлаб и приложениям. 
+# Семинары по матлаб, джулия и приложениям. 
 
-Семинары нашей лаборатории в формате livescript (mlx) ( статические версии в pdf)) с упором в программирование
-на матлаб.
+Семинары в формате интерактивных ноутбуков для MATLAB это livescript, для Julia  - Pluto.
+
+Чтобы пользоваться ноутбуками Pluto на Julia,  необходимо:
+
+1. Установить язык [julia](https://julialang.org/downloads/)
+2. Запустить julia и в консоли (REPL) установить [Pluto.jl](https://plutojl.org)
+```julia
+import Pkg
+Pkg.add("Pluto.jl")
+using Pluto
+Pluto.run()
+```
+Последняя команда запускает локальный сервер ноутбуков (обычно на  http://localhost:1234/) в браузере.
+После запуска сервера можно открывать и запускать ноутбуки.
+
+Ниже приведено содержание предыдущих семинаров со ссылками на файлы ноутбуков и их статические в формате pdf.
 
 ## Содержание:
 -----------------
@@ -61,12 +75,49 @@
 
 Семинар 19. Введение в интерполяцию. Сплайны. [pdf](./applications/Interpolation/sem18_19/pdfs/sem19.pdf),[mlx](./applications/Interpolation/sem18_19/sem19.mlx) 
 
+-------------------------------------
+
 ### Основы матлаб
 
 Семинар 20. Объектно-ориентированное программирование. [pdf](./basics/sem20_21/pdfs/sem20.pdf),[mlx](./basics/sem20_21/sem20.mlx)
 
 Семинар 21. ООП. Пример. Итераторы. [pdf](./basics/sem20_21/pdfs/sem21.pdf),[mlx](./basics/sem20_21/sem21.mlx)
 
+------------------------------------
 ## Метод инвариантного погружения
 
 Семинар 22. Метод инвариантного погружения. [pdf](./applications/InvariantEmbedding/sem22/pdfs/sem22.pdf),[mlx](./applications/InvariantEmbedding/sem22/sem22.mlx)
+
+-------------------------------------
+
+### Нелинейная оптимизация с ограничениями
+
+Семинар 23 (Julia). Использование полиномов Бернштейна для оптимизации с ограничениями. [pdf](./applications/ConstraintOptimization/sem23/pdfs/sem23.pdf),[jl](./applications/ConstraintOptimization/sem23/sem23.jl)
+
+--------------------------------------
+### Обратные задачи теплопроводности
+
+Семинар 24. Постановка обратных задач. Некорректность. Метод регуляризации Тихонова. [pdf](./applications/InverseHeatTransfer/sem24/pdfs/sem24.pdf), [mlx](./applications/InverseHeatTransfer/sem24/sem24.mlx)
+
+Семинар 25. Принцип максимального правдоподобия. Регуляризация при нелинейной оптимизации и метод Левенберга-Марквардта [pdf](./applications/InverseHeatTransfer/sem25/pdfs/sem25.pdf), [mlx](./applications/InverseHeatTransfer/sem25/sem25.mlx)
+
+Семинар 26. Погрешность регрессии. Оценка правильности выбранной модели. Задача планирования эксперимента [pdf](./applications/InverseHeatTransfer/sem26/pdfs/sem26.pdf), [mlx](./applications/InverseHeatTransfer/sem26/sem26.mlx)
+
+Семинар 27. Метод конечных разностей для решения нестационарного уравнения теплопроводности часть 1 [pdf](./applications/InverseHeatTransfer/sem27/pdfs/sem27.pdf), [mlx](./applications/InverseHeatTransfer/sem27/sem27.mlx)
+
+Семинар 28. Метод конечных разностей для решения нестационарного уравнения теплопроводности часть 2 [pdf](./applications/InverseHeatTransfer/sem27/pdfs/sem27.pdf), [mlx](./applications/InverseHeatTransfer/sem27/sem27.mlx)
+
+--------------------------------------
+### Термокинетика
+
+Семинар 29. Методы решения обыкновенных дифференциальных уравнений. [pdf](./applications/Thermokinetics/pdfs/sem29.pdf), [jl](./applications/Thermokinetics/sem29/sem29.jl)
+
+
+--------------------------------------
+### Обратные задачи теплопроводности
+
+Семинар 31. Анализ чувствительности методом прямого дифференцирования [pdf](./applications/InverseHeatTransfer/sem31/pdfs/sem31.pdf), [jl](./applications/InverseHeatTransfer/sem31/sem31.jl)
+
+### Теория автоматического управления 
+
+Семинар 32. Основные понятия теории управления [pdf]
