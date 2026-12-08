@@ -357,7 +357,7 @@ end
 
 # ╔═╡ a5cc64bc-5ce9-4ebf-8787-013b19b9adfc
 begin 
-    for (t , x_end) in zip(t_regime , x_regim)
+    for (t , x_end) in zip(t_regime , x_regime)
     end
 end
 
@@ -508,12 +508,12 @@ md"""
 # ╠═157d4091-e78d-4097-a81a-fc76b98b3c11
 # ╠═46d7f222-1b75-4d38-aeeb-c7ac832aaa56
 # ╟─15d631b8-ab02-4618-8219-bb52b74cb8ea
-# ╠═e26884b9-438b-4dc7-9d70-1db5e9020ca6
-# ╠═d7374f80-0959-48e7-978a-4f34236eb11b
-# ╠═72745199-a7a4-40c5-aa5d-f2f63fa0b08a
-# ╠═debbc924-a088-4cd6-9484-bcb479223c3d
-# ╠═e295e062-fb67-4a49-b4fe-46dedecd8f91
-# ╠═abcb4e20-1dff-4ffb-8f37-1b58045a5b70
+# ╟─e26884b9-438b-4dc7-9d70-1db5e9020ca6
+# ╟─d7374f80-0959-48e7-978a-4f34236eb11b
+# ╟─72745199-a7a4-40c5-aa5d-f2f63fa0b08a
+# ╟─debbc924-a088-4cd6-9484-bcb479223c3d
+# ╟─e295e062-fb67-4a49-b4fe-46dedecd8f91
+# ╟─abcb4e20-1dff-4ffb-8f37-1b58045a5b70
 # ╠═8211eb13-2550-49ba-9554-2d9f8e5c3808
 # ╠═ee24ab39-37e4-43ff-a750-0fb328fbf7bc
 # ╠═10b6df97-405b-40b6-b50d-4287586c28d6
@@ -540,7 +540,7 @@ md"""
 # ╠═b5f63325-b8cb-49d0-ad93-f5bc1a34fe13
 # ╠═b7a72224-22dc-41b3-af95-35ccb77ce315
 # ╠═a5cc64bc-5ce9-4ebf-8787-013b19b9adfc
-# ╠═badc0afa-b0aa-4ecd-9a7a-92ad720a1953
+# ╟─badc0afa-b0aa-4ecd-9a7a-92ad720a1953
 # ╟─f8a7013f-88ca-4ab8-a8e3-2c0f210087c4
 # ╟─4abc3b50-687d-484a-87c3-a2aacea46df1
-# ╟─28bd59c6-5327-43a7-a8be-69211f469369
+# ╠═28bd59c6-5327-43a7-a8be-69211f469369
