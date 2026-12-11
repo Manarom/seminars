@@ -23,6 +23,18 @@ begin
 	using CustomPlutoFunctions
 end
 
+# ╔═╡ 5a623614-23f6-4b54-970e-00f7cf80a8eb
+plot_common_args = (grid = true, gridlinewidth=3, gridstyle = :dot,minorgrid=true, box = :on, linewidth = 3);
+
+# ╔═╡ d7f97b34-6fe3-4f47-9d79-b31789040413
+html"""
+<style>
+.plutoui-rangeslider {
+		width : 100%;
+}
+</style>
+"""
+
 # ╔═╡ d1f5c029-578a-4f99-b7f4-935939c748b8
 md"""
 ##### Прямое дифференцирование конечно-разностной схемы по параметрам коэффициентов оптимизации (нужно для расчета градиента при решении коффициентной обратной задачи) 
@@ -356,13 +368,13 @@ md"""
 Выражение для матрицы A можно переписать, сгруппировав слагаемые по структуре операторов (выделив диагональную часть и пространственные разностные операторы $L$ и $D$), и получить более компактную запись оператора перехода:
 
 ```math
-\begin{aligned} A^{m+1 | m} &= I + \mathrm{diag}(\vec{d}^m) + \vec{F}^m \circ \left[ \frac{1}{2}L + 2(\vec{\phi}^m \circ D\vec{T}^m) \circ D \right] \end{aligned} 
+\begin{aligned} A^{m+1 | m} &= I + \mathrm{diag}(\vec{d}^{m+1|m}) + \vec{F}^m \circ \left[ \frac{1}{2}L + 2(\vec{\phi}^m \circ D\vec{T}^m) \circ D \right] \end{aligned} 
 ```
 
 где вектор диагональной поправки $\vec{d}^m$ имеет вид:
 
 ```math
-\begin{aligned} \vec{d}^m &= \frac{1}{2}\frac{\partial \vec{F}^m}{\partial \vec{T}^m} \circ L(\vec{T}^m + \vec{T}^{m+1}) + \frac{\partial}{\partial \vec{T}^m}(\vec{F}^m \circ \vec{\phi}^m) \circ (D\vec{T}^m \circ D\vec{T}^m) \end{aligned} 
+\begin{aligned} \vec{d}^{m+1|m} &= \frac{1}{2}\frac{\partial \vec{F}^m}{\partial \vec{T}^m} \circ L(\vec{T}^m + \vec{T}^{m+1}) + \left[\frac{\partial}{\partial \vec{T}^m}(\vec{F}^m \circ \vec{\phi}^m) \right] \circ (D\vec{T}^m \circ D\vec{T}^m) \end{aligned} 
 ```
 
 """
@@ -413,47 +425,158 @@ md"""
 \frac{\partial \vec{F}^m}{\partial \vec{T}^m} \circ L(\vec{T}^m + \vec{T}^{m+1}) + \frac{\partial}{\partial \vec{T}^m}(\vec{F}^m \circ \vec{\phi}^m) \circ (D\vec{T}^m \circ D\vec{T}^m)
 
 ```
-Еще немного упростим запись, введем векторную функцию :
+Заметим, что структура слагаемых, возникающих при дифференцировании по температуре $\vec{T}^m$ и по параметрам $\vec{p}$, полностью идентична. Введём универсальный оператор чувствительности коэффициентов по произвольной переменной $\zeta \in \{\vec{T}^m, \vec{p}\}$. Это позволяет еще немного упростить запись, введя векторный оператор :
 ```math 
 
-\frac{\partial}{\partial \zeta} [\vec{F}^m , \vec{F}^m \circ \vec{\phi}^m] ⋅ [\matrix { L(\vec{T}^m + \vec{T}^{m+1} ) \cr (D\vec{T}^m \circ D\vec{T}^m)}] 
+\vec{R}^{m+1|m}(\zeta) = \frac{1}{2}\frac{\partial \vec{F}^m}{\partial \zeta} \circ L(\vec{T}^m + \vec{T}^{m+1}) + \frac{\partial (\vec{F}^m \circ \vec{\phi}^m)}{\partial \zeta} \circ (D\vec{T}^m \circ D\vec{T}^m)
 
 
 ```
+или как скалярное произведение двух матриц:
+```math 
+
+
+\vec{R}^{m+1|m}(\zeta) = \frac{\partial}{\partial \zeta} [\vec{F}^m , \vec{F}^m \circ \vec{\phi}^m] ⋅ [\matrix { L(\vec{T}^m + \vec{T}^{m+1} ) \cr (D\vec{T}^m \circ D\vec{T}^m)}] 
+
+
+```
+здесь ζ может быть как параметрами оптимизации, так и температурой:
 ```math 
 	\zeta = {p , T}
 ```
 """
 
-# ╔═╡ 5510236f-5d6b-4ae3-88f9-26379ab6295f
+# ╔═╡ 1b702409-f551-45f5-99e3-84b26e72bde3
 md"""
+Также будем считать, что действие этого оператора на вектор ``\vec{R}(\vec{\xi})``, возвращает матрицу, столбцы которой формируются из векторов оператора  ``\vec{R}``, вызываемого на каждой координате вектора ``\vec{\xi}``, то есть:
 
-Заметим, что структура слагаемых, возникающих при дифференцировании по температуре $\vec{T}^m$ и по параметрам $\vec{p}$, полностью идентична. Введём универсальный оператор чувствительности коэффициентов по произвольной переменной $\zeta \in \{\vec{T}^m, \vec{p}\}$:
-
-```math
-\mathcal{R}(\zeta) = \frac{1}{2}\frac{\partial \vec{F}^m}{\partial \zeta} \circ L(\vec{T}^m + \vec{T}^{m+1}) + \frac{\partial (\vec{F}^m \circ \vec{\phi}^m)}{\partial \zeta} \circ (D\vec{T}^m \circ D\vec{T}^m)
-```
-
-Тогда оператор перехода $A^{m+1|m}$ и матрица влияния параметров (чувствительности к параметрам) $\mathcal{S}^m \in \mathbb{R}^{N \times P}$ записываются предельно компактно:
-
-```math
-\begin{aligned} A^{m+1\vert{}m} &= I + \mathrm{diag}\!\left(\mathcal{R}(\vec{T}^m)\right) + \vec{F}^m \circ \left[ \frac{1}{2}L + 2(\vec{\phi}^m \circ D\vec{T}^m) \circ D \right]  \end{aligned} 
-```
 ```math 
 
- \mathcal{S}^m = \mathcal{R}(\vec{p})
+\vec{R}(\vec{\xi}) = [\vec{R}(\xi_1) ,\vec{R}(\xi_2) , \dots , \vec{R}(\xi_P)] , \ \vec{R}(\vec{\xi}) \in \mathcal{R}^{N \times P} , \ \vec{\xi} \in \mathcal{R}^{P \times 1}
 
 ```
-Объединяя все столбцы чувствительности $\vec{J}_i^m$ в общую матрицу Якоби $\mathcal{J}^m = [\vec{J}_1^m, \dots, \vec{J}_P^m] \in \mathbb{R}^{N \times P}$, получаем матричное уравнение эволюции чувствительности:
+"""
+
+# ╔═╡ 5510236f-5d6b-4ae3-88f9-26379ab6295f
+md"""
+Тогда окончательно можно написать итерационное уравнение для вычисления матрицы Якоби  ``\mathcal{J}^{m+1}`` в дискретной форме, полученное методом прямого дифференцирования по параметрам оптимизации  задающим коэффициенты уравнения (теплопроводность, теплоемкость) для схемы Кранка-Николсона. 
 
 ```math
 C^m \mathcal{J}^{m+1} = A^{m+1\vert{}m} \mathcal{J}^m + \mathcal{S}^m 
 ```
+```math 
+
+ \mathcal{S}^m = \vec{R}^{m+1|m}(\vec{p})
+
+```
+```math
+\begin{aligned} A^{m+1 | m} &= I + \mathrm{diag}(\vec{R}^{m+1|m}(T)) + \vec{F}^m \circ \left[ \frac{1}{2}L + 2(\vec{\phi}^m \circ D\vec{T}^m) \circ D \right] \end{aligned} 
+```
+
+```math 
+\vec{R}^{m+1|m}(\zeta) = \frac{1}{2}\frac{\partial \vec{F}^m}{\partial \zeta} \circ L(\vec{T}^m + \vec{T}^{m+1}) + \frac{\partial (\vec{F}^m \circ \vec{\phi}^m)}{\partial \zeta} \circ (D\vec{T}^m \circ D\vec{T}^m)
+```
+Матрицы имеют следующую размерность:
+
+```math 
+\mathcal{J}^m \in \mathbb{R}^{N \times P} , \ \mathcal{S}^m \in \mathbb{R}^{N\times P} , \vec{T} \in \mathbb{R}^{N\times 1} , \ \vec{p} \in \mathbb{R}^{P\times 1}
+
+```
+"""
+
+# ╔═╡ 5c8fa70d-8a44-4b4c-bec4-0e6ffc2724e5
+md"""
+
+Граничные условия ?
+
+Другие схемы ?
+
+J^m=0 -?
 
 """
 
+# ╔═╡ 460d17e5-0489-459b-9987-9e95e8f2cf16
+const SP = ScaledPolynomials
+
+# ╔═╡ 2713e245-e84c-4577-b503-638d7ed51df0
+begin 
+	heat_capacity = SP.ScaledPolynomial(SP.BernsteinSymPoly( 2700.0 .*(800.0 , 
+															   1000.0 , 1100.0 , 
+															 1100.0 , 1100.0)) , xmin = 0.0 , xmax = 1500.0)
+	thermal_conductivity = SP.ScaledPolynomial(SP.BernsteinSymPoly( (20.0 , 17.0 , 12.0 , 10.0 , 9.0 , 8.0 , 6.3) ) , xmin = 0.0 , xmax = 1500.0)
+	dlam = SP.derivative(thermal_conductivity)
+	α_T(t) =thermal_conductivity(t) / heat_capacity(t)
+end
+
+# ╔═╡ 373fde7e-5361-4f79-bbf1-8d1cda83cda3
+begin 
+	t_range = range(0 , 1500 , 1000)
+	plot( t_range, 1e-2 * heat_capacity.(t_range) / 2700; plot_common_args... , label  = "Cp ⋅ 10^{-2}")
+	plot!( t_range, thermal_conductivity.(t_range); plot_common_args... , label  = "λ")
+	plot!( t_range, 1e6*α_T.(t_range); plot_common_args... ,  label  = "α⋅ 10^{6}")
+end 
+
+# ╔═╡ a07f76c6-2c9a-4b3b-ad28-183b3f18f907
+function CN_step(tk::SVector{P, TS} , λ , C , dλ , T_left::T1, T_right::T2;   Δt = 1e-2 , Δx =                 1e-5) where {P,TS , T1 , T2}
+    T = promote_type(TS , T1 , T2)
+    
+	(F , ϕ) = compute_F_phi(tk , λ , dλ , C , Δt , Δx)
+	tk_l = popfirst(F)
+	tk_u = pop(F)
+    
+    zeroT = zero(T)
+    oneT = one(T)
+    halfT = T(0.5)
+    
+    d_C  = oneT .+ F
+    dl_C = (-halfT) .* tk_l         # F[2:N]
+    du_C = (-halfT) .* tk_u        # F[1:N-1]
+
+    #@show typeof(dl_C)
+    #@show typeof(d_C)
+
+    d_C  = setindex(d_C,  oneT,  1)
+    du_C = setindex(du_C, zeroT, 1)
+
+    d_N  = oneT .- F
+    dl_N = halfT .* tk_l
+    du_N = halfT .* tk_u
+    
+    #C_mat = Tridiagonal(dl_C, d_C, du_C) unfortunatel y this doesnt work coz of static vector typing 
+    #N = Tridiagonal(dl_N, d_N, du_N)
+
+    C_mat = Tridiagonal(Vector(dl_C), Vector(d_C), Vector(du_C))
+    N_mat = Tridiagonal(Vector(dl_N), Vector(d_N), Vector(du_N))
+
+
+    idx   = SVector{P-2}(2:(P-1))
+    b_mid = @. F[idx] * ϕ[idx] * (tk[idx .- 1] - tk[idx .+ 1])^2
+    b_vec = vcat(SVector(zeroT), b_mid, SVector(zeroT))
+
+    
+    rhs = SVector{P, T}(N_mat * tk + b_vec)
+
+    
+    #rhs = N_mat * tk
+    rhs = setindex(rhs, T(T_left),  1)
+    rhs = setindex(rhs, T(T_right), P)
+
+    return C_mat \ rhs
+end
+
+# ╔═╡ 413eeec8-f74d-4f11-b264-bf123de4b884
+const IHT = InverseHeatTransfer
+
+# ╔═╡ db934197-c2be-4e5d-9a6f-0943136d16fa
+const OHT = IHT.OneDHeatTransfer
+
+# ╔═╡ 6dac63a8-c4bd-4713-b34d-097ea910a35b
+
+
 # ╔═╡ Cell order:
 # ╠═0c7bad90-f2f4-11f1-9402-8bd30ee856e5
+# ╠═5a623614-23f6-4b54-970e-00f7cf80a8eb
+# ╠═d7f97b34-6fe3-4f47-9d79-b31789040413
 # ╟─d1f5c029-578a-4f99-b7f4-935939c748b8
 # ╟─ffe68d09-313c-4e70-99f4-ab6c288bfd53
 # ╟─5b69c36d-7bff-4ab2-b585-b46866ebb6f2
@@ -465,11 +588,20 @@ C^m \mathcal{J}^{m+1} = A^{m+1\vert{}m} \mathcal{J}^m + \mathcal{S}^m
 # ╟─ee7c6313-16db-453f-80db-6f2af77ab694
 # ╟─8d043e4f-d8fd-4abf-a134-3037c4b88f57
 # ╟─a662dc78-ec10-433d-b716-bc69c3283538
-# ╠═c7507865-c96a-4097-9a54-8a2a6b5d3a74
+# ╟─c7507865-c96a-4097-9a54-8a2a6b5d3a74
 # ╟─d00bd523-e1be-43a4-aff2-d85da255df15
 # ╟─c7a2454d-7b27-4cfb-b025-636017e526f2
 # ╟─296c253c-3fba-4432-b435-358d24af9921
-# ╠═d99bbfe1-d1f7-49d8-ac02-6ff737926854
+# ╟─d99bbfe1-d1f7-49d8-ac02-6ff737926854
 # ╟─3c86ea0c-d031-4568-871b-8dfc5cec8b25
-# ╠═a5180e2d-95e5-4955-96ad-dd3e74b1da5c
-# ╠═5510236f-5d6b-4ae3-88f9-26379ab6295f
+# ╟─a5180e2d-95e5-4955-96ad-dd3e74b1da5c
+# ╟─1b702409-f551-45f5-99e3-84b26e72bde3
+# ╟─5510236f-5d6b-4ae3-88f9-26379ab6295f
+# ╠═5c8fa70d-8a44-4b4c-bec4-0e6ffc2724e5
+# ╠═460d17e5-0489-459b-9987-9e95e8f2cf16
+# ╠═2713e245-e84c-4577-b503-638d7ed51df0
+# ╠═373fde7e-5361-4f79-bbf1-8d1cda83cda3
+# ╠═a07f76c6-2c9a-4b3b-ad28-183b3f18f907
+# ╠═413eeec8-f74d-4f11-b264-bf123de4b884
+# ╠═db934197-c2be-4e5d-9a6f-0943136d16fa
+# ╠═6dac63a8-c4bd-4713-b34d-097ea910a35b
